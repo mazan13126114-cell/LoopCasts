@@ -1,0 +1,25 @@
+# Private data - NEVER commit
+data/raw/
+data/reports/
+*.sqlite3
+db.sqlite3
+.env
+.env.*
+media/
+uploads/
+generated/
+
+# Python / Django
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+staticfiles/
+
+# OS / editor
+.DS_Store
+__MACOSX/
+.vscode/
+.idea/
+
+!.env.example
