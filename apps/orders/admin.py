@@ -1,5 +1,7 @@
 from django.contrib import admin, messages
+from django.utils.html import format_html
 
+from apps.accounts.services import set_password_link
 from apps.billing.services import InvoiceError, create_invoice, mark_invoice_paid
 
 from .models import Discount, Order, Product
@@ -43,11 +45,24 @@ class OrderAdmin(admin.ModelAdmin):
                 self.message_user(request, f"Order {order.pk}: no open invoice. Create the invoice first.", messages.WARNING)
                 continue
             try:
-                mark_invoice_paid(invoice)
+                invoice, account = mark_invoice_paid(invoice)
             except InvoiceError as exc:
                 self.message_user(request, f"Order {order.pk}: {exc}", messages.WARNING)
             else:
                 done += 1
+                # Show the set-password link in the admin so the customer can log in without email.
+                customer = order.customer
+                if customer and customer.user_id:
+                    link = set_password_link(customer.user)
+                    self.message_user(
+                        request,
+                        format_html(
+                            "Account activated for {}. Set-password link (works once): "
+                            "<a href=\"{}\" target=\"_blank\">{}</a>",
+                            customer.email, link, link,
+                        ),
+                        messages.SUCCESS,
+                    )
         if done:
             self.message_user(request, f"{done} order(s) marked as paid and account(s) activated.", messages.SUCCESS)
 
