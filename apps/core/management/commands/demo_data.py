@@ -48,7 +48,7 @@ def create_demo_users(stdout):
 
     staff, _ = User.objects.update_or_create(
         username=DEMO_STAFF_EMAIL,
-        defaults={"email": DEMO_STAFF_EMAIL, "is_staff": True, "is_active": True},
+        defaults={"email": DEMO_STAFF_EMAIL, "is_staff": True, "is_superuser": True, "is_active": True},
     )
     staff.set_password(staff_pw)
     staff.save()
