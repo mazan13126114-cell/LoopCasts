@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.utils.html import format_html
 
 from .models import Invoice, InvoiceCounter, Payment
 
@@ -10,6 +11,13 @@ class InvoiceAdmin(admin.ModelAdmin):
     search_fields = ("number", "customer_name_snapshot")
     date_hierarchy = "issue_date"
     raw_id_fields = ("order", "customer")
+    readonly_fields = ("download_pdf_link",)
+
+    @admin.display(description="PDF")
+    def download_pdf_link(self, obj):
+        if obj.pdf:
+            return format_html('<a href="{}" target="_blank">⬇ Download PDF</a>', obj.pdf.url)
+        return "No PDF yet"
 
 
 @admin.register(Payment)
