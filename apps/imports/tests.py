@@ -191,3 +191,48 @@ def test_import_bank_incoming_only_idempotent_no_balance(tmp_path):
     pay = Payment.objects.get(counterparty_name="Bob")
     assert pay.amount == Decimal("15.00") and pay.booking_date == date(2026, 1, 7) and pay.message == ""
     assert not hasattr(pay, "balance")
+
+
+# ------------------------------------------------------------------ 3d users
+
+from django.contrib.auth import get_user_model  # noqa: E402
+
+from apps.accounts.models import Account  # noqa: E402
+from apps.imports.importers.users import parse_values  # noqa: E402
+
+
+def test_sql_parser_handles_quotes_commas_null_and_never_executes():
+    sql = (
+        "CREATE TABLE `users` (`id` int);\n"
+        "INSERT INTO `users` (`id`, `email`, `password`) VALUES\n"
+        "(1, 'a@x.com', 'it''s, (tricky)', NULL),\n"
+        r"(2, 'b@x.com', 'back\\slash \'quoted\'', '2026-01-01');" "\n"
+        "DROP TABLE `users`;\n"
+    )
+    assert list(parse_values(sql)) == [
+        ["1", "a@x.com", "it's, (tricky)", None],
+        ["2", "b@x.com", "back\\slash 'quoted'", "2026-01-01"],
+    ]
+
+
+@pytest.mark.django_db
+def test_import_users_ignores_password_and_reports_expired_and_duplicates(tmp_path):
+    p = tmp_path / "Website" / "users table export 2026-06-30.sql"
+    p.parent.mkdir(parents=True)
+    p.write_text(
+        "INSERT INTO `users` (`id`, `email`, `password`, `product`, `start_date`, `end_date`, `active`) VALUES\n"
+        "(1, 'A@x.com', 'd41d8cd98f00b204e9800998ecf8427e', 'yearly', '2025-01-01', '2025-12-31', 1),\n"
+        "(2, 'a@x.com', 'd41d8cd98f00b204e9800998ecf8427e', 'monthly', '2026-01-01', NULL, 1),\n"
+        "(3, 'c@x.com', 'd41d8cd98f00b204e9800998ecf8427e', 'team', '2026-01-01', '2027-01-01', 0);\n",
+        encoding="latin1",
+    )
+    out = open(tmp_path / "o.txt", "w")
+    for _ in range(2):
+        call_command("import_users", raw_dir=str(tmp_path), stdout=out)
+    assert Account.objects.count() == 3
+    assert get_user_model().objects.count() == 2
+    assert not any(u.has_usable_password() for u in get_user_model().objects.all())
+    assert Account.objects.filter(must_reset_password=True).count() == 3
+    from apps.imports.models import ImportRun
+    s = ImportRun.objects.get(command="import_users").stats
+    assert s["active_but_expired"] == 1 and s["emails_appearing_more_than_once"] == 1

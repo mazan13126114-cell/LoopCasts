@@ -154,7 +154,7 @@ flowchart LR
   /admin/billing/invoice/ with the status filter.
 
 ### Step 3c - Import bank payments (`import_bank`)
-- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **Date / commit**: 2026-11-24 / d0d62ef
 - **What I did and why**: Imported the KBC bank export (1486 lines) and kept the 1450 incoming payments as Payment rows. Why: Marieke
   currently looks at the bank app and compares by eye; with payments in the database we can match them to invoices automatically (Step 4c).
 - **Files**: `apps/imports/importers/bank.py`, `apps/imports/management/commands/import_bank.py`, test in `apps/imports/tests.py`.
@@ -170,6 +170,25 @@ flowchart LR
 - **Likely teacher questions**: (1) Why a hash? KBC lines have no unique id. (2) Why skip outgoing lines? We only need customer payments.
   (3) Is the IBAN of a customer personal data? Yes, so it stays in the private database and never in reports or the public demo.
 - **Demo**: `python manage.py import_bank --dry-run`, then run twice and compare "payments_total"; /admin/billing/payment/.
+
+### Step 3d - Import website members (`import_users`)
+- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **What I did and why**: Read the phpMyAdmin dump of the website's members table (1961 rows) and created an Account for each member plus a
+  Customer (by email) and a Django login user. Why: the website decides who may watch videos, but nobody checked it against orders and
+  invoices; this import makes mismatches visible (expired but still active, duplicate emails, members without orders).
+- **Files**: `apps/imports/importers/users.py` (parser and import), `apps/imports/management/commands/import_users.py`, tests,
+  `Customer.user` link to the Django user (migration).
+- **How it works**: the SQL file is read as text (latin1) and parsed by a small tokenizer that understands quotes, escapes and NULL. It is
+  never executed, so the file cannot run any command. The password column is thrown away immediately; each user gets an unusable password
+  and `must_reset_password = True`. Accounts are keyed by the old user id, so re-running updates them.
+- **Decisions and alternatives**: Running the SQL in a database would have been simpler, but a dump can contain any statement, and
+  old MD5 hashes would then sit in our database. Parsing is safer. Duplicate emails keep separate Accounts (different old ids) on one Customer.
+- **Problems met**: none. Counts match the brief: 1961 rows, 123 active accounts already past their end date (before 2026-06-30), 20 emails used more than once.
+- **How to say this to the teacher**: "I parse the SQL dump as text instead of running it, and I throw the old MD5 passwords away. Everyone
+  must set a new password. The import lists accounts that are still active after their end date."
+- **Likely teacher questions**: (1) Why not keep the MD5 hashes? MD5 is broken and fast to crack. (2) What is an unusable password? A marker
+  so nobody can log in until a reset link is used. (3) Why 1182 accounts without an order? Orders only cover 2025-2026; older members have no order rows.
+- **Demo**: `python manage.py import_users --dry-run`; in /admin/accounts/account/ filter on "active" and sort by end date.
 
 ## Data cleaning findings
 
@@ -189,6 +208,9 @@ from the rules, 3 whose amount + VAT is not the total. Left for humans: duplicat
 **Bank (3c)**: 1486 lines, 1450 incoming imported, 36 outgoing skipped, 0 unparseable. Incoming: 225 with empty message, 61 with a
 yearly invoice number, 215 with a monthly invoice number, 0 with a structured reference. Left for humans: payments without any hint (matched in Step 4c).
 
+**Website members (3d)**: 1961 accounts (1238 active, 723 inactive). 123 active accounts with an end date before 2026-06-30; 507 active accounts
+without any end date; 20 emails used more than once (41 rows); 1182 accounts whose customer has no order. All imported users have an unusable password.
+
 ## AI use
 
 An AI coding assistant (Claude Code) helps write code and documentation in this project. I give the requirements, review the code,
@@ -201,6 +223,6 @@ run the tests and decide what to keep. The assistant is told never to read the p
 
 - The first commit contains raw data in git history (see Step 0).
 - Monthly invoices cannot be VAT-checked (customers without country).
-- Next: Step 3d, import website users.
+- Next: Step 3e, import courses and Vimeo videos.
 
 
