@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -129,3 +130,38 @@ def test_vat_number_format_and_vies_placeholder():
     assert not check_vat_format("FR", "DE123456789")[0]
     assert not check_vat_format("US", "123")[0]
     assert vies_check("BE0123456789") is None  # placeholder: never claims a number is verified
+
+
+# ------------------------------------------------------------------ 6a discounts come from the table
+
+from apps.orders.models import Discount  # noqa: E402
+
+
+@pytest.mark.django_db
+def test_discount_code_from_the_table_is_applied_and_its_rules_are_enforced(client):
+    yearly = Product.objects.get(code="yearly")
+    monthly = Product.objects.get(code="monthly")
+    d = Discount.objects.create(code="spring20", percentage=Decimal("20"), valid_from=date(2020, 1, 1), valid_to=date(2099, 1, 1))
+    d.products.add(yearly)
+    post_order(client, discount_code="Spring20")
+    o = Order.objects.get()
+    assert (o.discount_code, o.price_excl, o.vat_amount, o.total) == ("SPRING20", Decimal("119.20"), Decimal("25.03"), Decimal("144.23"))
+
+    assert b"not valid for the chosen product" in post_order(client, email="x@example.com", product=monthly.pk, discount_code="SPRING20").content
+    d.valid_to = date(2020, 12, 31)
+    d.save()
+    assert b"has expired" in post_order(client, email="y@example.com", discount_code="SPRING20").content
+    d.valid_to, d.valid_from = None, date(2099, 1, 1)
+    d.save()
+    assert b"valid from" in post_order(client, email="y@example.com", discount_code="SPRING20").content
+    d.valid_from, d.active = None, False
+    d.save()
+    assert b"not valid" in post_order(client, email="y@example.com", discount_code="SPRING20").content
+    assert Order.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_seeded_discounts_blackfriday_assumption_and_summer26_inactive():
+    bf, summer = Discount.objects.get(code="BLACKFRIDAY"), Discount.objects.get(code="SUMMER26")
+    assert bf.percentage == Decimal("30.00") and bf.active and "ASSUMPTION, TO CONFIRM" in bf.notes
+    assert not summer.active and "TO CONFIRM" in summer.notes

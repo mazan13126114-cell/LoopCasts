@@ -1,5 +1,6 @@
 """Business logic for creating a web order (kept out of the view so it can be tested and reused)."""
-from decimal import Decimal
+import re
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
 from django.utils import timezone
@@ -8,25 +9,33 @@ from apps.billing.vat import calculate_vat
 from apps.billing.vat_number import normalize
 from apps.customers.models import Customer
 
-from .models import Order
+from apps.imports.textutil import norm_key
 
-# Discount codes the company uses: fraction taken off the price excl. VAT.
-# Assumption: BLACKFRIDAY = 30 % (the order remarks say "BF -30%").
-DISCOUNT_CODES = {"BLACKFRIDAY": Decimal("0.30")}
+from .models import Discount, Order
 
-
-def apply_discount(price, code):
-    """Return (price after discount, normalised code). Unknown codes are rejected by the form before this."""
-    code = (code or "").strip().upper()
-    if not code:
+def apply_discount(price, discount):
+    """Price after the percentage of a Discount row (None = no discount). Returns (price, code)."""
+    if discount is None:
         return price, ""
-    return (price * (Decimal(1) - DISCOUNT_CODES[code])).quantize(Decimal("0.01")), code
+    factor = (Decimal(100) - discount.percentage) / Decimal(100)
+    return (price * factor).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), discount.code
 
 
-def quote(product, country, vat_number, is_company, discount_code=""):
+def quote(product, country, vat_number, is_company, discount=None):
     """Everything the customer sees on the confirmation page, computed with the VAT rules."""
-    price, code = apply_discount(product.price_excl, discount_code)
+    price, code = apply_discount(product.price_excl, discount)
     return calculate_vat(price, country, normalize(vat_number), is_company=is_company), code
+
+
+def find_discount_in_text(text, discounts=None):
+    """Code of the Discount mentioned in a free-text remark (by its code or one of its aliases), or ''. Used by the import."""
+    haystack = " " + norm_key(text) + " "
+    for d in discounts if discounts is not None else Discount.objects.all():
+        for name in [d.code] + [a for a in d.aliases.split(",")]:
+            name = norm_key(name)
+            if name and re.search(r"(?<![a-z0-9])" + re.escape(name) + r"(?![a-z0-9])", haystack):
+                return d.code
+    return ""
 
 
 @transaction.atomic
@@ -34,7 +43,7 @@ def create_pending_order(data):
     """Create (or reuse) the customer and save a pending Order. `data` is the cleaned form data."""
     is_company = data["customer_type"] == "company"
     vat_number = normalize(data.get("vat_number")) if is_company else ""
-    result, code = quote(data["product"], data["country"], vat_number, is_company, data.get("discount_code"))
+    result, code = quote(data["product"], data["country"], vat_number, is_company, data.get("discount"))
 
     customer, created = Customer.objects.get_or_create(email=data["email"])
     updates = {

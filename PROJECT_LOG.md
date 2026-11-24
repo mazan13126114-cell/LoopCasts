@@ -385,6 +385,27 @@ flowchart LR
   (3) Why Postgres online but SQLite locally? SQLite is simplest for a student laptop; Postgres handles real concurrent users and the row locks for invoice numbers.
 - **Demo**: follow README section 6; open `<service-url>/health/` and `<service-url>/dashboard/?as_of=2026-06-30` after logging in as staff.
 
+### Step 6a - Editable cleaning rules (MappingRule) and discounts (Discount)
+- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **What I did and why**: The lookup data of the cleaning used to live inside the Python code (country spellings, product names, level words, month names, the meaning of the Excel colours,
+  and the BLACKFRIDAY discount). Now it lives in two database tables that staff can edit in the admin: `MappingRule` (field, raw value, target value, notes) and `Discount`
+  (code, percentage, valid from/to, products, active, aliases, notes). Why: a new spelling such as "Oostenrijk" or a new discount code should be a data change, not a code change plus a deploy.
+- **Files**: `apps/imports/models.py` (MappingRule), `apps/imports/fixtures/mapping_rules_seed.json` (the 81 seed rules) and migration `0004_seed_mapping_rules`, `apps/imports/common.py`
+  (rules are read with `lookup()`), `apps/imports/importers/courses.py` and `invoices.py` (levels and colours from rules), `apps/orders/models.py` (Discount) with migration `0005_seed_discounts`,
+  `apps/orders/forms.py` and `services.py` (the order form and the import use the Discount table), admin screens, tests.
+- **How it works**: each import run loads all rules once (`rule_cache`), so no query per cell, and a rule saved by staff applies from the next run. A raw spelling is normalised (lowercase, no accents, single spaces)
+  before it is stored and before it is looked up. If no rule matches, the row is not guessed: it becomes an ImportIssue (as before). Discounts: the order form checks that the code exists, is active, is inside its dates and
+  is allowed for the chosen product, and takes the percentage from the table. The import finds a discount in an order remark by the code or one of its aliases ("black friday", "bf"), as whole words only.
+- **Decisions and alternatives**: I kept the seed as a JSON fixture loaded by a migration, so a fresh database starts with the same rules and the file is easy to read in git. Aliases are a field on Discount (not a second table)
+  because there are only a few and staff already edit that row. BLACKFRIDAY (30%) is marked "ASSUMPTION, TO CONFIRM" in its notes. **SUMMER26**: the brief gave no percentage and the code does not occur in the order files,
+  so it is seeded as *inactive with 0%* and a note, instead of inventing a number. Set the real percentage and dates, then tick "active".
+- **Problems met**: a model method called `check` clashes with Django's own system-check, so it is called `can_use`. The unit tests of the cleaning functions now need database access (they read the rules).
+- **How to say this to the teacher**: "The cleaning code contains the logic, the database contains the vocabulary. When the company writes a country in a new way, I add one row instead of changing and deploying code,
+  and I can see who added it and why in the notes."
+- **Likely teacher questions**: (1) Why not keep a dictionary in code? Every change would need a developer and a deploy. (2) Why cache per run? One query per run instead of one per cell (about 10 000 cells).
+  (3) What if two rules disagree? The pair (field, raw value) is unique, so a spelling has exactly one meaning.
+- **Demo**: in /admin/imports/mappingrule/ add field "country", raw "Oostenrijk", target "AT"; in /admin/orders/discount/ open BLACKFRIDAY and read the notes; open /order/ and try the code with a product.
+
 ## Data cleaning findings
 
 (Counts only.)

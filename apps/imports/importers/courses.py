@@ -10,12 +10,10 @@ from django.utils.text import slugify
 
 from apps.courses.models import Course, Video
 
-from ..common import IssueLog, norm_key, parse_date, parse_decimal
+from ..common import IssueLog, map_level, norm_key, parse_date, parse_decimal
 
 CATALOGUE = "Courses/course catalogue.xlsx"
 VIMEO = "Courses/vimeo export 2026-06-30.csv"
-LEVELS = {"easy": "beginner", "beginner": "beginner", "medium": "intermediate", "intermediate": "intermediate",
-          "expert": "advanced", "advanced": "advanced"}
 STATUSES = {"live", "draft", "retired"}
 
 
@@ -59,10 +57,10 @@ def import_catalogue(raw_dir, run_id, stats):
             continue
         title = re.sub(r"\s+", " ", str(title)).strip()
         stats["catalogue_rows"] += 1
-        lvl = LEVELS.get(norm_key(level)) if level else None
+        lvl = map_level(level) if level else None
         if not lvl:
             stats["level_missing_or_unknown"] += 1
-            log.add(rownum, "level", level, "level missing or unknown", "warning")
+            log.add(rownum, "level", level, "level missing or unknown (add a rule on the Fix import issues page)", "warning")
         minutes = parse_duration_minutes(duration)
         if minutes is None:
             stats["duration_unparseable"] += 1

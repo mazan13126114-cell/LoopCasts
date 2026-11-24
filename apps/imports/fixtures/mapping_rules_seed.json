@@ -1,0 +1,488 @@
+[
+ {
+  "field": "country",
+  "raw_value": "be",
+  "target_value": "BE",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "b",
+  "target_value": "BE",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "belgium",
+  "target_value": "BE",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "belgie",
+  "target_value": "BE",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "belgique",
+  "target_value": "BE",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "belgien",
+  "target_value": "BE",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "nl",
+  "target_value": "NL",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "netherlands",
+  "target_value": "NL",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "the netherlands",
+  "target_value": "NL",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "nederland",
+  "target_value": "NL",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "holland",
+  "target_value": "NL",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "fr",
+  "target_value": "FR",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "france",
+  "target_value": "FR",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "frankrijk",
+  "target_value": "FR",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "de",
+  "target_value": "DE",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "germany",
+  "target_value": "DE",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "deutschland",
+  "target_value": "DE",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "duitsland",
+  "target_value": "DE",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "it",
+  "target_value": "IT",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "italy",
+  "target_value": "IT",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "italia",
+  "target_value": "IT",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "italie",
+  "target_value": "IT",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "es",
+  "target_value": "ES",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "spain",
+  "target_value": "ES",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "espana",
+  "target_value": "ES",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "spanje",
+  "target_value": "ES",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "lu",
+  "target_value": "LU",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "luxembourg",
+  "target_value": "LU",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "luxemburg",
+  "target_value": "LU",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "ie",
+  "target_value": "IE",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "ireland",
+  "target_value": "IE",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "ierland",
+  "target_value": "IE",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "pl",
+  "target_value": "PL",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "poland",
+  "target_value": "PL",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "polen",
+  "target_value": "PL",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "polska",
+  "target_value": "PL",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "gb",
+  "target_value": "GB",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "uk",
+  "target_value": "GB",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "united kingdom",
+  "target_value": "GB",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "great britain",
+  "target_value": "GB",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "us",
+  "target_value": "US",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "usa",
+  "target_value": "US",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "united states",
+  "target_value": "US",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "united states of america",
+  "target_value": "US",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "ch",
+  "target_value": "CH",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "switzerland",
+  "target_value": "CH",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "zwitserland",
+  "target_value": "CH",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "country",
+  "raw_value": "schweiz",
+  "target_value": "CH",
+  "notes": "seed: ISO code of this spelling"
+ },
+ {
+  "field": "product",
+  "raw_value": "yearly subscription",
+  "target_value": "yearly",
+  "notes": "seed: product code"
+ },
+ {
+  "field": "product",
+  "raw_value": "monthly subscription",
+  "target_value": "monthly",
+  "notes": "seed: product code"
+ },
+ {
+  "field": "product",
+  "raw_value": "team licence",
+  "target_value": "team",
+  "notes": "seed: product code"
+ },
+ {
+  "field": "product",
+  "raw_value": "team license",
+  "target_value": "team",
+  "notes": "seed: product code"
+ },
+ {
+  "field": "product",
+  "raw_value": "single course",
+  "target_value": "single",
+  "notes": "seed: product code"
+ },
+ {
+  "field": "product",
+  "raw_value": "yearly",
+  "target_value": "yearly",
+  "notes": "seed: product code"
+ },
+ {
+  "field": "product",
+  "raw_value": "monthly",
+  "target_value": "monthly",
+  "notes": "seed: product code"
+ },
+ {
+  "field": "product",
+  "raw_value": "team",
+  "target_value": "team",
+  "notes": "seed: product code"
+ },
+ {
+  "field": "product",
+  "raw_value": "single",
+  "target_value": "single",
+  "notes": "seed: product code"
+ },
+ {
+  "field": "level",
+  "raw_value": "easy",
+  "target_value": "beginner",
+  "notes": "seed: course level"
+ },
+ {
+  "field": "level",
+  "raw_value": "beginner",
+  "target_value": "beginner",
+  "notes": "seed: course level"
+ },
+ {
+  "field": "level",
+  "raw_value": "medium",
+  "target_value": "intermediate",
+  "notes": "seed: course level"
+ },
+ {
+  "field": "level",
+  "raw_value": "intermediate",
+  "target_value": "intermediate",
+  "notes": "seed: course level"
+ },
+ {
+  "field": "level",
+  "raw_value": "expert",
+  "target_value": "advanced",
+  "notes": "seed: course level"
+ },
+ {
+  "field": "level",
+  "raw_value": "advanced",
+  "target_value": "advanced",
+  "notes": "seed: course level"
+ },
+ {
+  "field": "month",
+  "raw_value": "jan",
+  "target_value": "1",
+  "notes": "seed: month number of this Dutch/English abbreviation"
+ },
+ {
+  "field": "month",
+  "raw_value": "feb",
+  "target_value": "2",
+  "notes": "seed: month number of this Dutch/English abbreviation"
+ },
+ {
+  "field": "month",
+  "raw_value": "mrt",
+  "target_value": "3",
+  "notes": "seed: month number of this Dutch/English abbreviation"
+ },
+ {
+  "field": "month",
+  "raw_value": "mar",
+  "target_value": "3",
+  "notes": "seed: month number of this Dutch/English abbreviation"
+ },
+ {
+  "field": "month",
+  "raw_value": "apr",
+  "target_value": "4",
+  "notes": "seed: month number of this Dutch/English abbreviation"
+ },
+ {
+  "field": "month",
+  "raw_value": "mei",
+  "target_value": "5",
+  "notes": "seed: month number of this Dutch/English abbreviation"
+ },
+ {
+  "field": "month",
+  "raw_value": "may",
+  "target_value": "5",
+  "notes": "seed: month number of this Dutch/English abbreviation"
+ },
+ {
+  "field": "month",
+  "raw_value": "jun",
+  "target_value": "6",
+  "notes": "seed: month number of this Dutch/English abbreviation"
+ },
+ {
+  "field": "month",
+  "raw_value": "jul",
+  "target_value": "7",
+  "notes": "seed: month number of this Dutch/English abbreviation"
+ },
+ {
+  "field": "month",
+  "raw_value": "aug",
+  "target_value": "8",
+  "notes": "seed: month number of this Dutch/English abbreviation"
+ },
+ {
+  "field": "month",
+  "raw_value": "sep",
+  "target_value": "9",
+  "notes": "seed: month number of this Dutch/English abbreviation"
+ },
+ {
+  "field": "month",
+  "raw_value": "okt",
+  "target_value": "10",
+  "notes": "seed: month number of this Dutch/English abbreviation"
+ },
+ {
+  "field": "month",
+  "raw_value": "oct",
+  "target_value": "10",
+  "notes": "seed: month number of this Dutch/English abbreviation"
+ },
+ {
+  "field": "month",
+  "raw_value": "nov",
+  "target_value": "11",
+  "notes": "seed: month number of this Dutch/English abbreviation"
+ },
+ {
+  "field": "month",
+  "raw_value": "dec",
+  "target_value": "12",
+  "notes": "seed: month number of this Dutch/English abbreviation"
+ },
+ {
+  "field": "fill_colour",
+  "raw_value": "0092d050",
+  "target_value": "paid",
+  "notes": "seed: green fill = paid (invoice register)"
+ },
+ {
+  "field": "fill_colour",
+  "raw_value": "00ffc000",
+  "target_value": "paid_wrong_amount",
+  "notes": "seed: orange fill = paid with wrong amount"
+ },
+ {
+  "field": "fill_colour",
+  "raw_value": "none",
+  "target_value": "open",
+  "notes": "seed: no fill = open"
+ }
+]

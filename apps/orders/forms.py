@@ -4,8 +4,9 @@ from apps.billing.vat import EU_COUNTRIES
 from apps.billing.vat_number import check_vat_format
 from apps.courses.models import Course
 
-from .models import Product
-from .services import DISCOUNT_CODES
+from django.utils import timezone
+
+from .models import Discount, Product
 
 COUNTRIES = [
     ("BE", "Belgium"), ("NL", "Netherlands"), ("FR", "France"), ("DE", "Germany"), ("LU", "Luxembourg"), ("AT", "Austria"),
@@ -40,14 +41,20 @@ class OrderForm(forms.Form):
         return self.cleaned_data["email"].strip().lower()
 
     def clean_discount_code(self):
-        code = self.cleaned_data["discount_code"].strip().upper()
-        if code and code not in DISCOUNT_CODES:
-            raise forms.ValidationError("This discount code is not valid.")
-        return code
+        return self.cleaned_data["discount_code"].strip().upper()
 
     def clean(self):
         data = super().clean()
         product, ctype, country = data.get("product"), data.get("customer_type"), data.get("country")
+        data["discount"] = None
+        code = data.get("discount_code")
+        if code and product:
+            discount = Discount.objects.filter(code=code).first()
+            ok, reason = discount.can_use(product, timezone.localdate()) if discount else (False, "This discount code is not valid.")
+            if ok:
+                data["discount"] = discount
+            else:
+                self.add_error("discount_code", reason)
         if product and product.code == "single" and not data.get("course"):
             self.add_error("course", "Please choose the course you want to buy.")
         if ctype == "company":

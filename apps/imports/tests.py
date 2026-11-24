@@ -11,6 +11,9 @@ from apps.imports.models import ImportIssue
 from apps.orders.models import Order
 
 
+pytestmark = pytest.mark.django_db  # cleaning functions read their rules (countries, months, ...) from the database
+
+
 @pytest.mark.parametrize(
     "raw, expected",
     [
@@ -391,3 +394,75 @@ def test_import_all_dry_run_rolls_back_everything(tmp_path):
     call_command("import_all", raw_dir=str(tmp_path), stdout=out)
     assert counts == (Order.objects.count(), Invoice.objects.count(), Payment.objects.count(), Account.objects.count())
     assert counts[2] == 1 and counts[3] == 1
+
+
+# ------------------------------------------------------------------ 6a editable rules
+
+from apps.imports.models import MappingRule  # noqa: E402
+
+ORDER_HEADER = ["date", "name", "email", "company", "vat_number", "country", "product", "price_excl", "invoice_nr", "remark"]
+
+
+def write_orders_book(tmp_path, rows, header=None, year_file="ADMIN/orders 2025.xlsx"):
+    for rel in ("ADMIN/orders 2025.xlsx", "ADMIN (new)/orders 2026.xlsx", "ADMIN (new)/orders 2026 (Lotte's conflicted copy 2026-03-12).xlsx"):
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "orders"
+        ws.append(header or ORDER_HEADER)
+        if rel == year_file:
+            for r in rows:
+                ws.append(r)
+        wb.save(path)
+
+
+def run_orders(tmp_path):
+    call_command("import_orders", raw_dir=str(tmp_path), stdout=open(tmp_path / "o.txt", "w"))
+
+
+def test_new_country_spelling_goes_to_issue_then_a_rule_resolves_it(tmp_path):
+    write_orders_book(tmp_path, [["05/01/2025", "A", "a@example.com", "", "", "Oostenrijk", "Yearly subscription", 149, "2025-0001", None]])
+    run_orders(tmp_path)
+    order = Order.objects.get()
+    assert order.country == ""  # unknown spelling: not guessed
+    issue = ImportIssue.objects.get(field="country")
+    assert issue.raw_value == "Oostenrijk" and issue.severity == "error"
+
+    MappingRule.objects.create(field="country", raw_value="  OOSTENRIJK ", target_value="AT", notes="added by staff")
+    assert MappingRule.objects.get(field="country", raw_value="oostenrijk").target_value == "AT"  # normalised on save
+    run_orders(tmp_path)  # same file, next run: no deploy needed
+    order = Order.objects.get()
+    assert order.country == "AT" and order.vat_amount == Decimal("31.29")  # Austrian private person pays 21%
+    assert not ImportIssue.objects.filter(field="country").exists()
+
+
+def test_rules_are_cached_for_one_run_but_not_across_runs():
+    from apps.imports.common import lookup, rule_cache
+    assert lookup("country", "Belgie") == "BE"
+    with rule_cache():
+        MappingRule.objects.create(field="country", raw_value="Zuid-Afrika", target_value="ZA")
+        assert lookup("country", "zuid-afrika") is None  # loaded at the start of the run
+    assert lookup("country", "zuid-afrika") == "ZA"  # next run sees it
+
+
+def test_seeded_rules_cover_countries_products_levels_months_and_colours():
+    fields = {f: MappingRule.objects.filter(field=f).count() for f in ("country", "product", "level", "month", "fill_colour")}
+    assert all(n > 0 for n in fields.values()), fields
+    assert MappingRule.objects.get(field="fill_colour", raw_value="0092d050").target_value == "paid"
+    assert MappingRule.objects.get(field="fill_colour", raw_value="none").target_value == "open"
+    assert parse_date("12 mrt", 2026) == date(2026, 3, 12) and parse_date("3 sep", 2026) == date(2026, 9, 3)
+
+
+def test_discount_in_remark_is_found_through_the_discount_table(tmp_path):
+    from apps.orders.models import Discount
+    Discount.objects.create(code="welcome10", percentage=Decimal("10"), aliases="welkomstkorting")
+    write_orders_book(tmp_path, [
+        ["05/01/2025", "A", "a@example.com", "", "", "BE", "Yearly subscription", 149, "2025-0001", "black friday!!"],
+        ["06/01/2025", "B", "b@example.com", "", "", "BE", "Yearly subscription", 149, "2025-0002", "Welkomstkorting gevraagd"],
+        ["07/01/2025", "C", "c@example.com", "", "", "BE", "Yearly subscription", 149, "2025-0003", "nothing special"],
+        ["08/01/2025", "D", "d@example.com", "", "", "BE", "Yearly subscription", 149, "2025-0004", "abf-ish text"],  # 'bf' inside a word is not a code
+    ])
+    run_orders(tmp_path)
+    codes = dict(Order.objects.values_list("customer__email", "discount_code"))
+    assert codes == {"a@example.com": "BLACKFRIDAY", "b@example.com": "WELCOME10", "c@example.com": "", "d@example.com": ""}

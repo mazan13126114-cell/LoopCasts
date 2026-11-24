@@ -1,7 +1,7 @@
 """Import of the invoice register 'Facturen 2026.xlsx' (3b).
 
-Payment status is the FILL COLOUR of the first cell of each row:
-green 00 92D050 = paid, orange 00 FFC000 = paid but wrong amount, no fill = open.
+Payment status is the FILL COLOUR of the first cell of each row. What each colour means is
+stored in the MappingRule table (seed: green 92D050 = paid, orange FFC000 = paid but wrong amount, no fill = open).
 """
 from collections import Counter
 from decimal import Decimal
@@ -15,22 +15,18 @@ from apps.billing.vat import calculate_vat, round_money
 from apps.customers.models import Customer
 from apps.orders.models import Order
 
-from ..common import IssueLog, clean_email, parse_date, parse_decimal
+from ..common import IssueLog, clean_email, parse_date, parse_decimal, status_for_fill
 
 SOURCE = "ADMIN (new)/Facturen 2026.xlsx"
-GREEN, ORANGE = "0092D050", "00FFC000"
 
 
 def status_from_fill(cell):
+    """(status, colour). The meaning of each colour is a MappingRule (field 'fill_colour'); unknown colour -> ('open', colour)."""
     fill = cell.fill
     if fill is None or fill.fill_type != "solid":
-        return "open", ""
+        return status_for_fill("none") or "open", ""
     rgb = fill.fgColor.rgb if fill.fgColor.type == "rgb" else f"theme{fill.fgColor.theme}"
-    if rgb == GREEN:
-        return "paid", rgb
-    if rgb == ORANGE:
-        return "paid_wrong_amount", rgb
-    return "open", rgb  # unknown colour: caller logs it
+    return status_for_fill(rgb) or "open", rgb
 
 
 def money(value):
@@ -82,8 +78,8 @@ def import_sheet(ws, sheet_name, run_id, log, stats):
         numbers.append(number)
 
         status, colour = status_from_fill(row[0])
-        if colour and colour not in (GREEN, ORANGE):
-            log.add(rownum, "fill colour", colour, "unknown fill colour; treated as open", "warning")
+        if colour and status_for_fill(colour) is None:
+            log.add(rownum, "fill colour", colour, "unknown fill colour; treated as open (add a rule on the Fix import issues page)", "warning")
             seen["unknown_colour"] += 1
         seen[f"status_{status}"] += 1
 

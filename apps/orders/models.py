@@ -1,3 +1,6 @@
+from datetime import date
+
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 
@@ -15,6 +18,45 @@ class Product(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class Discount(models.Model):
+    """A discount code. All discount handling (order form, imports) reads this table; nothing is hard-coded."""
+
+    code = models.CharField(max_length=50, unique=True, help_text="Stored in capitals, e.g. BLACKFRIDAY.")
+    percentage = models.DecimalField(max_digits=5, decimal_places=2, validators=[MinValueValidator(0), MaxValueValidator(100)],
+                                     help_text="Percent taken off the price excl. VAT, e.g. 30.00.")
+    valid_from = models.DateField(null=True, blank=True, help_text="Empty = no start date.")
+    valid_to = models.DateField(null=True, blank=True, help_text="Empty = no end date (inclusive).")
+    products = models.ManyToManyField(Product, blank=True, related_name="discounts", help_text="Empty = valid for every product.")
+    active = models.BooleanField(default=True)
+    aliases = models.CharField(
+        max_length=300, blank=True,
+        help_text="Other spellings staff typed in order remarks, comma separated (used by the import only), e.g. black friday, bf.",
+    )
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["code"]
+
+    def save(self, *args, **kwargs):
+        self.code = self.code.strip().upper()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.code} ({self.percentage}%)"
+
+    def can_use(self, product, on_date: date):
+        """Return (ok, reason) for using this code on `on_date` for `product`."""
+        if not self.active:
+            return False, "This discount code is not valid."
+        if self.valid_from and on_date < self.valid_from:
+            return False, f"This discount code is valid from {self.valid_from:%d/%m/%Y}."
+        if self.valid_to and on_date > self.valid_to:
+            return False, "This discount code has expired."
+        if self.pk and self.products.exists() and not self.products.filter(pk=product.pk).exists():
+            return False, "This discount code is not valid for the chosen product."
+        return True, ""
 
 
 class Order(models.Model):

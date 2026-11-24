@@ -3,7 +3,6 @@
 Rules: never modify raw files, never guess silently (unknown -> ImportIssue), counts only on the console.
 """
 import re
-import unicodedata
 import uuid
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -13,17 +12,9 @@ from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
 
-from .models import ImportIssue, ImportRun
+from .models import ImportIssue, ImportRun, MappingRule
 
-# ---------------------------------------------------------------- text helpers
-
-
-def strip_accents(s: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
-
-
-def norm_key(s) -> str:
-    return re.sub(r"\s+", " ", strip_accents(str(s or "")).casefold()).strip()
+from .textutil import norm_key, strip_accents  # noqa: E402,F401  (re-exported for the importers)
 
 
 def is_month_first(value) -> bool:
@@ -56,10 +47,35 @@ def clean_vat_number(value) -> str:
 
 # ---------------------------------------------------------------- dates
 
-MONTHS = {
-    "jan": 1, "feb": 2, "mrt": 3, "mar": 3, "apr": 4, "mei": 5, "may": 5, "jun": 6,
-    "jul": 7, "aug": 8, "sep": 9, "okt": 10, "oct": 10, "nov": 11, "dec": 12,
-}
+# ---------------------------------------------------------------- editable rules (MappingRule table)
+
+_cache = None  # {field: {raw_value: target_value}} while a run is active
+
+
+class rule_cache:
+    """`with rule_cache():` loads all MappingRules once for the whole import run (no query per cell).
+    A rule saved by staff therefore applies from the NEXT run, without a deploy."""
+
+    def __enter__(self):
+        global _cache
+        _cache = {}
+        for field, raw, target in MappingRule.objects.values_list("field", "raw_value", "target_value"):
+            _cache.setdefault(field, {})[raw] = target
+        return self
+
+    def __exit__(self, *exc):
+        global _cache
+        _cache = None
+
+
+def lookup(field, raw):
+    """Target value of the rule for this raw spelling, or None. Outside a run it asks the database directly."""
+    key = norm_key(raw)
+    if not key:
+        return None
+    if _cache is not None:
+        return _cache.get(field, {}).get(key)
+    return MappingRule.objects.filter(field=field, raw_value=key).values_list("target_value", flat=True).first()
 
 
 def _make_date(y, m, d):
@@ -94,13 +110,14 @@ def parse_date(value, default_year=None):
             return _make_date(y, m[1], m[2])
         return _make_date(y, m[2], m[1])
     m = re.fullmatch(r"(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?(?:\s+(\d{2}|\d{4}))?", s)
-    if m and m[2].lower() in MONTHS:
+    month = lookup("month", m[2]) if m else None
+    if month and month.isdigit():
         y = int(m[3]) if m[3] else default_year
         if y is None:
             return None
         if y < 100:
             y += 2000
-        return _make_date(y, MONTHS[m[2].lower()], m[1])
+        return _make_date(y, month, m[1])
     return None
 
 
@@ -133,43 +150,25 @@ def parse_decimal(value):
         return None
 
 
-# ---------------------------------------------------------------- countries
+# ---------------------------------------------------------------- countries, products, levels, colours (all from MappingRule)
 
-_COUNTRY_NAMES = {
-    "BE": ["be", "b", "belgium", "belgie", "belgique", "belgien"],
-    "NL": ["nl", "netherlands", "the netherlands", "nederland", "holland"],
-    "FR": ["fr", "france", "frankrijk"],
-    "DE": ["de", "germany", "deutschland", "duitsland"],
-    "IT": ["it", "italy", "italia", "italie"],
-    "ES": ["es", "spain", "espana", "spanje"],
-    "LU": ["lu", "luxembourg", "luxemburg"],
-    "IE": ["ie", "ireland", "ierland"],
-    "PL": ["pl", "poland", "polen", "polska"],
-    "GB": ["gb", "uk", "united kingdom", "great britain"],
-    "US": ["us", "usa", "united states", "united states of america"],
-    "CH": ["ch", "switzerland", "zwitserland", "schweiz"],
-}
-COUNTRY_MAP = {name: code for code, names in _COUNTRY_NAMES.items() for name in names}
 
 def map_country(value):
-    """Return ISO code or None for unknown values."""
-    return COUNTRY_MAP.get(norm_key(value))
-
-
-# ---------------------------------------------------------------- products
-
-PRODUCT_MAP = {
-    "yearly subscription": "yearly",
-    "monthly subscription": "monthly",
-    "team licence": "team",
-    "team license": "team",
-    "single course": "single",
-    "yearly": "yearly", "monthly": "monthly", "team": "team", "single": "single",
-}
+    """ISO code for a spelling, or None when no rule knows it (the importer then logs an ImportIssue)."""
+    return lookup("country", value)
 
 
 def map_product(value):
-    return PRODUCT_MAP.get(norm_key(value))
+    return lookup("product", value)
+
+
+def map_level(value):
+    return lookup("level", value)
+
+
+def status_for_fill(fill_key):
+    """Invoice status for a fill colour key (ARGB text, or 'none' for no fill); None when unknown."""
+    return lookup("fill_colour", fill_key)
 
 
 # ---------------------------------------------------------------- issues and runs

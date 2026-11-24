@@ -2,7 +2,7 @@ from django.contrib import admin, messages
 
 from apps.billing.services import InvoiceError, create_invoice, mark_invoice_paid
 
-from .models import Order, Product
+from .models import Discount, Order, Product
 
 
 @admin.register(Product)
@@ -50,3 +50,11 @@ class OrderAdmin(admin.ModelAdmin):
                 done += 1
         if done:
             self.message_user(request, f"{done} order(s) marked as paid and account(s) activated.", messages.SUCCESS)
+
+
+@admin.register(Discount)
+class DiscountAdmin(admin.ModelAdmin):
+    list_display = ("code", "percentage", "valid_from", "valid_to", "active", "aliases", "notes")
+    list_filter = ("active",)
+    search_fields = ("code", "aliases", "notes")
+    filter_horizontal = ("products",)

@@ -10,7 +10,8 @@ import openpyxl
 from apps.billing.vat import calculate_vat
 from apps.courses.models import Course
 from apps.customers.models import Customer
-from apps.orders.models import Order, Product
+from apps.orders.models import Discount, Order, Product
+from apps.orders.services import find_discount_in_text
 
 from ..common import (
     IssueLog, clean_email, clean_vat_number, is_month_first, map_country, map_product, norm_key, parse_date, parse_decimal,
@@ -19,7 +20,6 @@ from ..common import (
 SOURCES = [("ADMIN/orders 2025.xlsx", 2025), ("ADMIN (new)/orders 2026.xlsx", 2026)]
 CONFLICT_COPY = "ADMIN (new)/orders 2026 (Lotte's conflicted copy 2026-03-12).xlsx"
 INVOICE_RE = re.compile(r"^\d{4}-\d{4}$")
-DISCOUNT_RE = re.compile(r"black\s*friday|\bBF\b", re.I)
 
 
 def read_rows(path):
@@ -116,6 +116,7 @@ def import_file(rel_path, year, raw_dir, run_id, matcher, stats):
     path = Path(raw_dir) / rel_path
     log = IssueLog(run_id, Path(rel_path).name)
     products = {p.code: p for p in Product.objects.all()}
+    discounts = list(Discount.objects.all())
     problem_counts = stats.setdefault("problems", Counter())
     seen = {"rows": 0, "created": 0, "updated": 0, "skipped": 0, "no_invoice_number": 0}
     for rownum, values in read_rows(path):
@@ -161,7 +162,7 @@ def import_file(rel_path, year, raw_dir, run_id, matcher, stats):
                 problem_counts[text] += 1
 
         vat = calculate_vat(row["price"], row["country"], row["vat"], is_company=bool(row["company"]))
-        discount = "BLACKFRIDAY" if DISCOUNT_RE.search(row["remark"]) else ""
+        discount = find_discount_in_text(row["remark"], discounts)
         _, created = Order.objects.update_or_create(
             legacy_reference=f"orders{year}:{rownum}",
             defaults=dict(

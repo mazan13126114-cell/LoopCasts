@@ -4,7 +4,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from apps.imports.common import finish_run, new_run_id
+from apps.imports.common import finish_run, new_run_id, rule_cache
 
 
 class ImportCommand(BaseCommand):
@@ -22,7 +22,7 @@ class ImportCommand(BaseCommand):
             raise CommandError("Imports of real files are disabled in DEMO_MODE: the public demo may only contain fake data.")
         run_id = new_run_id()
         try:
-            with transaction.atomic():
+            with transaction.atomic(), rule_cache():
                 stats = type(self).runner(opts["raw_dir"], run_id)
                 finish_run(self.command_name, run_id, stats, opts["dry_run"])
         except FileNotFoundError as exc:
