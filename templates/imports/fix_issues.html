@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Fix import issues - LoopCasts{% endblock %}
+{% block content %}
+<h1>Fix import issues</h1>
+<p class="muted">The import could not understand these values. Choose what each one means: it is saved as a rule and used by every later import (no code change needed).
+Then click <strong>Re-run affected imports</strong> to apply the rules to the raw files. Raw files are never changed.</p>
+
+<h2>Needs a decision <span class="badge warn">{{ todo|length }}</span></h2>
+{% if todo %}
+<table class="table">
+  <thead><tr><th>Problem</th><th>Raw value</th><th>Rows</th><th>In file</th><th>It means</th></tr></thead>
+  <tbody>
+  {% for g in todo %}
+    <tr>
+      <td>{{ g.field }}</td><td><strong>{{ g.raw }}</strong></td><td class="num">{{ g.count }}</td><td>{{ g.files|join:", " }}</td>
+      <td>
+        <form method="post" action="{% url 'fix_save_rule' %}">{% csrf_token %}
+          <input type="hidden" name="field" value="{{ g.field }}"><input type="hidden" name="raw_value" value="{{ g.raw }}">
+          <select name="target" aria-label="Target value">
+            <option value="">Choose...</option>
+            {% for value, label in g.choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+          </select>
+          {% if g.rule_field == "country" %}<input type="text" name="target_other" maxlength="2" size="3" placeholder="or code" aria-label="Other country code">{% endif %}
+          <button type="submit">Save rule</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">Nothing waiting for a decision.</p>{% endif %}
+
+<h2>Rules saved, waiting for a re-run <span class="badge ok">{{ waiting|length }}</span></h2>
+{% if waiting %}
+<ul>{% for g in waiting %}<li>{{ g.field }} <strong>{{ g.raw }}</strong> ({{ g.count }} rows in {{ g.files|join:", " }})</li>{% endfor %}</ul>
+{% endif %}
+{% if demo_mode %}
+  <p class="note">Demo mode: imports of real files are switched off here.</p>
+{% else %}
+<form method="post" action="{% url 'fix_rerun' %}">{% csrf_token %}
+  <button type="submit"{% if not commands %} disabled{% endif %}>Re-run affected imports{% if commands %} ({{ commands|join:", " }}){% endif %}</button>
+</form>
+{% endif %}
+
+{% if unfixable %}
+<h2>Empty values (fix in the source file) <span class="badge bad">{{ unfixable|length }}</span></h2>
+<ul>{% for g in unfixable %}<li>{{ g.field }}: nothing filled in, {{ g.count }} rows in {{ g.files|join:", " }}</li>{% endfor %}</ul>
+{% endif %}
+
+<h2>Latest rules</h2>
+<table class="table">
+  <thead><tr><th>Kind</th><th>Raw value</th><th>Means</th><th>Notes</th></tr></thead>
+  <tbody>
+  {% for r in rules %}<tr><td>{{ r.get_field_display|truncatechars:30 }}</td><td>{{ r.raw_value }}</td><td>{{ r.target_value }}</td><td>{{ r.notes }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+<p class="muted">All rules can also be edited in <a href="/admin/imports/mappingrule/">the admin</a>.</p>
+{% endblock %}

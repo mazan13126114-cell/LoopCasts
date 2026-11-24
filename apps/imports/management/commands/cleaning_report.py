@@ -34,6 +34,15 @@ EXPECTED = [
 ]
 
 
+def iter_stats(stats):
+    """All (key, number) pairs of a nested statistics dict."""
+    for key, value in stats.items():
+        if isinstance(value, dict):
+            yield from iter_stats(value)
+        elif isinstance(value, int):
+            yield key, value
+
+
 def dig(stats, path):
     for key in path:
         if not isinstance(stats, dict) or key not in stats:
@@ -80,6 +89,17 @@ class Command(BaseCommand):
             lines += [f"- {k.replace('_', ' ')}: {v}" for k, v in c.items()]
             lines += ["", "## Order problems by type", ""]
             lines += [f"- {k}: {v}" for k, v in sorted(orders.stats.get("problems", {}).items())]
+
+        ambiguous = swapped = 0
+        for run in runs.values():
+            for _key, value in iter_stats(run.stats):
+                if _key == "ambiguous_dates":
+                    ambiguous += value
+                elif _key == "dates_swapped":
+                    swapped += value
+        lines += ["", "## Dates", "",
+                  f"- Ambiguous day/month dates (both numbers 12 or less, read day-first as agreed): {ambiguous}",
+                  f"- Swaps made (month-first text turned into day-first because the month was above 12): {swapped}"]
 
         lines += ["", "## Statistics per import", ""]
         for cmd, run in sorted(runs.items()):

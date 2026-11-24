@@ -11,7 +11,7 @@ from django.utils.text import slugify
 from apps.courses.models import Course, Video
 
 from ..columns import pick, resolve_columns
-from ..common import IssueLog, map_level, norm_key, parse_date, parse_decimal
+from ..common import IssueLog, count_date_reading, map_level, norm_key, parse_date, parse_decimal
 
 CATALOGUE = "Courses/course catalogue.xlsx"
 VIMEO = "Courses/vimeo export 2026-06-30.csv"
@@ -75,6 +75,7 @@ def import_catalogue(raw_dir, run_id, stats):
             stats["status_unknown"] += 1
             log.add(rownum, "status", status, "unknown status; set to draft", "warning")
             st = "draft"
+        count_date_reading(stats, published)
         pub = parse_date(published)
         if published and pub is None:
             stats["published_unparseable"] += 1

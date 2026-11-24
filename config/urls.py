@@ -11,6 +11,7 @@ urlpatterns = [
     path("order/", include("apps.orders.urls")),
     path("accounts/", include("apps.accounts.urls")),
     path("bank/", include("apps.billing.urls")),
+    path("imports/", include("apps.imports.urls")),
     path("dashboard/", billing_views.dashboard, name="dashboard"),
     path("", RedirectView.as_view(pattern_name="order_form", permanent=False)),
 ]

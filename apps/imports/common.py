@@ -23,6 +23,21 @@ def is_month_first(value) -> bool:
     return bool(m and int(m[2]) > 12 and int(m[1]) <= 12)
 
 
+def is_ambiguous_date(value) -> bool:
+    """True for a day/month/year TEXT where both numbers are 12 or less and different (05/01/2026 could be 5 Jan or 1 May).
+    We read these day-first, as agreed; the report counts them so a human knows how many dates rest on that rule."""
+    m = re.fullmatch(r"(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2}|\d{4})", str(value or "").strip()) if isinstance(value, str) else None
+    return bool(m and int(m[1]) <= 12 and int(m[2]) <= 12 and m[1] != m[2])
+
+
+def count_date_reading(counter, value):
+    """Add to `counter` how this raw date text was read: 'ambiguous_dates' (day-first by rule) and 'dates_swapped' (month-first)."""
+    if is_ambiguous_date(value):
+        counter["ambiguous_dates"] += 1
+    if is_month_first(value):
+        counter["dates_swapped"] += 1
+
+
 def clean_email(value):
     """Trim, lowercase and repair two safe typos ('@@' and a comma in the domain).
     Returns '' when the value is still not a plausible address."""

@@ -15,7 +15,7 @@ from apps.orders.services import find_discount_in_text
 
 from ..columns import pick, resolve_columns
 from ..common import (
-    IssueLog, clean_email, clean_vat_number, is_month_first, map_country, map_product, norm_key, parse_date, parse_decimal,
+    IssueLog, clean_email, count_date_reading, clean_vat_number, is_month_first, map_country, map_product, norm_key, parse_date, parse_decimal,
 )
 
 SOURCES = [("ADMIN/orders 2025.xlsx", 2025), ("ADMIN (new)/orders 2026.xlsx", 2026)]
@@ -133,6 +133,10 @@ def import_file(rel_path, year, raw_dir, run_id, matcher, stats):
     for rownum, values in read_rows(path):
         seen["rows"] += 1
         row, problems = clean_row(values, year)
+        date_counts = Counter()
+        count_date_reading(date_counts, values[0])
+        for k, n in date_counts.items():
+            seen[k] = seen.get(k, 0) + n
         fatal = False
         for field, raw, text, sev in problems:
             log.add(rownum, field, raw, text, sev)

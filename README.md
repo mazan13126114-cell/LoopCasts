@@ -53,6 +53,15 @@ python manage.py cleaning_report          # writes data/reports/cleaning_report.
 
 Single imports: `import_courses`, `import_orders`, `import_invoices`, `import_bank`, `import_users`, `import_newsletter` (all accept `--dry-run`).
 Everything that cannot be cleaned automatically is stored in the `ImportIssue` table (admin: Imports > Import issues). Raw files are only read.
+
+**New data problem? No code change needed in most cases:**
+
+- Unknown spelling (country, product, level, invoice colour): menu **Fix import issues** (staff). Choose the meaning, "Save rule", then "Re-run affected imports".
+  All rules are also in the admin under *Imports > Mapping rules* (seeded from `apps/imports/fixtures/mapping_rules_seed.json`).
+- Discount codes (BLACKFRIDAY, SUMMER26, ...) live in the admin under *Orders > Discounts* (percentage, dates, products, spellings used in remarks). `BLACKFRIDAY` 30% is an assumption to confirm;
+  `SUMMER26` is inactive with 0% until the real percentage is filled in.
+- Renamed or moved columns: the importers find columns by header name. Accepted spellings are in `apps/imports/columns.py`; a missing required column stops the import and names the column.
+- See "How to handle a new data problem" in `PROJECT_LOG.md`.
 Old passwords are never imported: imported members get an unusable password and must use a set-password link.
 
 ## 4. Daily work
@@ -62,6 +71,7 @@ Old passwords are never imported: imported members get an unusable password and 
 | Orders: select, then action "Create invoice" / "Mark as paid" | `/admin/orders/order/` |
 | Upload the KBC bank CSV, review matches, confirm | `/bank/upload/` |
 | Dashboard (add `?as_of=2026-06-30` for the 2026 data) | `/dashboard/` |
+| Fix import issues (turn unknown spellings into rules, re-run imports) | `/imports/fix/` |
 | Switch off expired accounts | `python manage.py expire_accounts --dry-run`, then without `--dry-run` |
 | List of renewals due in 30 days (`data/reports/renewal_list.csv`) | `python manage.py renewal_list` |
 | Customer area (status, invoices) | `/accounts/` |

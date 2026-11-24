@@ -15,7 +15,9 @@ rules (VAT, invoice numbers, payment references) automatically.
 ```mermaid
 flowchart LR
     RAW[data/raw files<br/>Excel, CSV, SQL, eml] -->|import commands| DB[(Database)]
+    RULES[Rules, aliases and discounts<br/>edited by staff] -->|read by the imports and the order form| DB
     DB --> ADMIN[Django admin]
+    DB --> FIX[Fix import issues page]
     DB --> PUBLIC[Public order form]
     BANK[Bank CSV upload] --> DB
     DB --> DASH[Staff dashboard]
@@ -34,6 +36,10 @@ flowchart LR
 - **Structured reference**: the Belgian payment message `+++000/0000/00097+++` whose last two digits are a check number.
 - **ORM**: the layer that lets us read and write the database using Python objects instead of SQL.
 - **Template**: an HTML file with placeholders that Django fills in.
+- **MappingRule**: a row in the database that says "this raw spelling means this value" (for example country 'oostenrijk' means AT). Staff can add rules without a developer.
+- **Alias (column alias)**: another accepted name for a column header, for example 'E-mail' for 'email'.
+- **Discount**: a row in the database with a code, a percentage, dates and optional products.
+- **Cache (per run)**: the rules are read from the database once at the start of an import instead of for every cell.
 - **.gitignore**: a file listing things git must never commit (e.g. private data).
 
 ## Step log
@@ -386,7 +392,7 @@ flowchart LR
 - **Demo**: follow README section 6; open `<service-url>/health/` and `<service-url>/dashboard/?as_of=2026-06-30` after logging in as staff.
 
 ### Step 6a - Editable cleaning rules (MappingRule) and discounts (Discount)
-- **Date / commit**: 2026-11-24 / none
+- **Date / commit**: 2026-11-24 / b09232f
 - **What I did and why**: The lookup data of the cleaning used to live inside the Python code (country spellings, product names, level words, month names, the meaning of the Excel colours,
   and the BLACKFRIDAY discount). Now it lives in two database tables that staff can edit in the admin: `MappingRule` (field, raw value, target value, notes) and `Discount`
   (code, percentage, valid from/to, products, active, aliases, notes). Why: a new spelling such as "Oostenrijk" or a new discount code should be a data change, not a code change plus a deploy.
@@ -407,7 +413,7 @@ flowchart LR
 - **Demo**: in /admin/imports/mappingrule/ add field "country", raw "Oostenrijk", target "AT"; in /admin/orders/discount/ open BLACKFRIDAY and read the notes; open /order/ and try the code with a product.
 
 ### Step 6b - Columns found by header name (aliases)
-- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **Date / commit**: 2026-11-24 / 44dc3ae (+ fix 26d88e0)
 - **What I did and why**: The imports used to read "column 3 is the email, column 8 is the price". If Marieke inserts a column or renames "email" to "E-mail", the import would silently read the wrong data.
   Now every Excel/CSV import finds its columns by header name, using one config file with the accepted spellings per column. A missing *required* column stops the import with a clear message.
 - **Files**: `apps/imports/columns.py` (the config: per file a list of column, required yes/no, accepted headers), the importers for orders, invoices (both sheets), bank, course catalogue, Vimeo and newsletter,
@@ -423,6 +429,25 @@ flowchart LR
 - **Likely teacher questions**: (1) What if two columns match? The first one in the sheet is used. (2) Why are some columns optional? A missing "remark" should not block thousands of orders, but a missing "email" must.
   (3) Where do I add a new header spelling? One line in `apps/imports/columns.py`, then run the tests.
 - **Demo**: rename the header "email" to "E-mail" in a copy of an order file in a temporary folder and run `python manage.py import_orders --raw-dir <folder> --dry-run`; then rename it to "xyz" and read the error.
+
+### Step 6c - "Fix import issues" page and the date line in the report
+- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **What I did and why**: A staff page (menu: "Fix import issues") that lists the values the import could not understand, grouped by problem and raw value with the number of rows. Staff choose what the value
+  means; the choice is saved as a MappingRule. A button "Re-run affected imports" then runs only the imports that had those problems. The cleaning report got a new "Dates" section with the number of ambiguous
+  day/month dates and the number of swaps. Why: so that a new spelling is solved in two clicks by the people who know the answer, without a developer.
+- **Files**: `apps/imports/views.py`, `urls.py`, `templates/imports/fix_issues.html`, small counters in the importers and `apps/imports/common.py` (`is_ambiguous_date`), `cleaning_report.py`, tests in `apps/imports/test_fix_page.py`.
+- **How it works**: the page reads the unresolved ImportIssue rows for the problems a rule can fix (country, product, level, unknown fill colour) and groups them ("Oostenrijk" and "oostenrijk " are one group).
+  Saving checks that the target is allowed (a product code, a level, an ISO country code of two letters). Values that mean "nothing was filled in" cannot be mapped and are shown separately: fix them in the source file.
+  The re-run runs the right commands in the right order for the groups that already have a rule; the import replaces the old unresolved issues of that file, so solved problems disappear. In demo mode the re-run is
+  blocked (imports of real files are off). Ambiguous = a text date where both numbers are 12 or less (05/01/2026); on the real files: 82 ambiguous, 30 swaps.
+- **Decisions and alternatives**: Saving a rule does not change data by itself; the explicit re-run button keeps the staff member in control and shows what will be run. Issues are not marked "resolved" by hand: the re-run
+  recreates the list, so the table always reflects what the latest import really found. Only problems that a rule can fix get a form; everything else (a missing invoice number, a duplicate) still needs a human decision elsewhere.
+- **Problems met**: I committed Step 6b with one failing test (my command piped the test output to `tail`, which hid the failure). It was fixed in the next commit (`Step 6b fix`), nothing was rewritten.
+- **How to say this to the teacher**: "When the import meets a spelling it does not know, it does not guess. A staff member opens one page, chooses the meaning, and the next import knows it forever. The report also tells how many dates
+  rest on the day-first rule."
+- **Likely teacher questions**: (1) Why not apply the rule immediately? The re-run changes data, so a person triggers it on purpose. (2) What if staff choose the wrong meaning? Edit or delete the rule in the admin and re-run;
+  the raw file was never changed. (3) What is an "ambiguous" date? 03/04/2025 can be 3 April or 4 March; we read day-first because that is how the company writes dates.
+- **Demo**: import a file with an unknown country, open "Fix import issues", choose the country, click "Save rule", then "Re-run affected imports" and look at the order in the admin.
 
 ## Data cleaning findings
 
@@ -455,6 +480,23 @@ receiving the newsletter) and 29 were not. 5 replies do not contain clear unsubs
 
 **Bank matching (4c)**: of the 1450 imported incoming payments, against 237 open invoices: 104 matched (21 by reference, 83 by amount + name), 72 uncertain, 1274 unmatched.
 
+**Dates**: across the order files, the invoice register and the course catalogue, 82 date texts are ambiguous (day and month both 12 or less, read day-first as agreed) and 30 were swapped because the month was above 12 (day-first impossible).
+
+## How to handle a new data problem
+
+In plain words, for when an import says something is wrong:
+
+1. **Run the import first as a trial**: `python manage.py import_all --dry-run`. Nothing is saved. Then run `python manage.py cleaning_report` and open `data/reports/cleaning_report.md`. It shows how many rows were read, how many problems there are and which kind.
+2. **Look at what kind of problem it is.**
+   - *An unknown spelling* (a country, a product name, a course level, a colour in the invoice sheet): open **Fix import issues** in the menu (staff only). Choose what the value means and click "Save rule". Then click "Re-run affected imports". Done, and the next files with the same spelling just work.
+   - *A discount code the company starts using*: in the admin open **Discounts**, add the code, the percentage, the dates and (optionally) the products and the spellings people use in remarks (aliases). Remarks that mention it are recognised on the next import, and the order form accepts it.
+   - *A column was renamed or moved in an Excel/CSV file*: nothing to do if the new name is already in the list. If the import stops with "required column ... not found", the message lists the accepted names and the names found in the file. Either fix the header in the file, or add the new spelling to `apps/imports/columns.py` (one line) and run the tests.
+   - *A value that is simply wrong or missing* (an invalid email, a missing invoice number, a duplicate invoice number): no rule can fix it. It stays in the issue list (admin > Import issues) for a person to decide; correct it in the source system, then import again.
+   - *Something new in the shape of the data* (a new file, a new kind of date): this needs a code change plus a test. Write the test with a small example first, then change the code.
+3. **Never edit the raw files.** They are only read. The fix is always a rule, a header alias, or a correction in the source system.
+4. **Run it again.** Imports are idempotent: running again updates rows instead of duplicating them. Check that the number of problems went down, and that the report still shows the expected counts.
+5. **Write down what you decided** in the "notes" field of the rule or discount (who, why). Assumptions go in the notes as "ASSUMPTION, TO CONFIRM" until the company confirms them (BLACKFRIDAY 30% is one).
+
 ## AI use
 
 An AI coding assistant (Claude Code, model Claude Sonnet 5.5) helped me write the code, the tests and this document, step by step, following the brief I gave it. It ran the tests and the Django checks after every
@@ -466,6 +508,7 @@ step and made one commit per step. In my own words:
   Real data stays in `data/raw/` (git-ignored); the public demo uses generated fake data.
 - **What I reviewed and tested myself**: I ran the commands on the real files, compared the counts with the brief (the cleaning report shows 23 of 23 checks), clicked through the pages with fake data and read the diffs before each push.
   **I must do this myself and write it below in my own words** (the teacher will ask).
+- **Step 6 slip**: Step 6b was committed with one failing test because a test run was piped through `tail` and the exit code was lost; fixed in the next commit (no history rewriting). Since then the test exit code is checked before every commit.
 - **Mistakes the assistant made and that were found by tests or by looking at counts** (honest list): a text-encoding slip that broke the euro sign in a cleaning function (76 rows skipped, fixed); the first course matcher linked only 115 of 181 single-course orders (now 158, 23 left ambiguous);
   the first bank matcher matched 613 payments because one open invoice could be claimed by many payments (fixed with date and one-payment-per-invoice rules).
 - **Honest note about the first commit**: the repository's first commit (before the assistant started) contained the raw company files and the passwords file. I chose to continue from there; the files were removed from tracking but are still in the git history.
@@ -500,6 +543,7 @@ step and made one commit per step. In my own words:
 - Left for humans after cleaning: duplicate and missing invoice numbers, 8 invoices with a VAT difference, 23 single-course orders with an ambiguous course name, 66 companies without VAT number, 30 invalid newsletter emails, 3 public videos, 123 expired-but-active accounts.
 - Not used on purpose: the passwords file, the invoice PDFs of 2026, the two mail inboxes (orders and support), the newsletter Word file and the Dropbox handbook texts (read-only context for me).
 - E-mails are printed in the console, not sent. Invoice PDFs are stored on local disk (temporary on the free Render plan).
+- Step 6: the sheet names ("orders", "2026", "monthly", "catalogue", "list") and the rule that the invoice colour sits on the first cell of a row are still fixed in the code. **SUMMER26** was given without a percentage and is not in the order files: it is seeded inactive with 0% (see its notes); BLACKFRIDAY 30% stays an assumption to confirm.
 - Local Python is 3.13; Render is set to 3.12.8 (the code works on both).
 
 **Next steps**: send real e-mails (set-password and renewal reminders), real VIES lookup, import the 2026 invoice PDFs and the order e-mails, the MCP server (shown in the architecture picture as "later"), deploy the demo on Render.

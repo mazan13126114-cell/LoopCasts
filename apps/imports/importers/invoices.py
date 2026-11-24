@@ -16,7 +16,7 @@ from apps.customers.models import Customer
 from apps.orders.models import Order
 
 from ..columns import pick, resolve_columns
-from ..common import IssueLog, clean_email, parse_date, parse_decimal, status_for_fill
+from ..common import IssueLog, count_date_reading, clean_email, parse_date, parse_decimal, status_for_fill
 
 SOURCE = "ADMIN (new)/Facturen 2026.xlsx"
 
@@ -65,6 +65,7 @@ def import_sheet(ws, sheet_name, run_id, log, stats):
             continue
         v = {name_: pick(values, idx) for name_, idx in cols.items()}
         seen["rows"] += 1
+        count_date_reading(seen, v["date"])
         number = str(v["invoice_nr"] or "").strip()
         issue_date = parse_date(v["date"], 2026)
         if not number or issue_date is None:
