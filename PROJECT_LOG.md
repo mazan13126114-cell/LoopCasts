@@ -508,7 +508,7 @@ In plain words, for when an import says something is wrong:
 - **Demo**: place an order with SUMMER26 (use a date in July 2026 or set the expiry to null temporarily), create an invoice, download the PDF — it should show "list price / discount / net price / VAT / total".
 
 ### Step 7b - Demo hardening: startup check, demo users, About page
-- **Date / commit**: 2026-11-24 / (hash added after push)
+- **Date / commit**: 2026-11-24 / f4612c0
 - **What I did and why**: Made the public demo safer: the app refuses to start in production if `data/raw/` exists (raw company data must never reach the demo server), the demo banner text is clearer, the `demo_data` command creates two demo logins and prints their credentials to the build log once, and a short `/about` page explains the project.
 - **Files**: `apps/core/apps.py` (startup check), `apps/core/management/commands/demo_data.py` (demo users), `templates/base.html` (banner text), `templates/core/about.html` (new page), `apps/core/views.py` (about view), `config/urls.py` (about URL), `README.md` (updated deploy steps), `apps/core/tests.py` (3 new tests).
 - **How it works**: `CoreConfig.ready()` runs when Django starts; if `DEBUG` is false and `data/raw/` exists, it raises `RuntimeError` immediately so the deploy fails before any request is served. Demo users get passwords from `DEMO_STAFF_PASSWORD` and `DEMO_CUSTOMER_PASSWORD` env vars; if the vars are not set, safe defaults are printed (not stored in code).
