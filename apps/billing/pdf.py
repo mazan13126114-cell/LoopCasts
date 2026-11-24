@@ -11,8 +11,9 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 from .reference import reference_for_invoice
 
 
-def render_invoice_pdf(invoice, customer, description):
-    """Return the PDF bytes for an invoice. `customer` supplies the address block; amounts come from the invoice."""
+def render_invoice_pdf(invoice, customer, description, order=None):
+    """Return the PDF bytes for an invoice. `customer` supplies the address block; amounts come from the invoice.
+    Pass `order` to show list price and discount breakdown when a discount was applied."""
     styles = getSampleStyleSheet()
     buf = BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=20 * mm, bottomMargin=20 * mm,
@@ -35,12 +36,24 @@ def render_invoice_pdf(invoice, customer, description):
         lines.append(f"VAT {customer.vat_number}")
     story += [Paragraph("<br/>".join(l.replace("&", "&amp;").replace("<", "&lt;") for l in lines), styles["Normal"]), Spacer(1, 8 * mm)]
 
-    data = [
-        ["Description", "Amount (EUR)"],
-        [description, f"{invoice.amount_excl:.2f}"],
-        ["VAT", f"{invoice.vat:.2f}"],
-        ["Total to pay", f"{invoice.total:.2f}"],
-    ]
+    has_discount = order and order.discount_code and order.discount_amount and order.discount_amount > 0
+    if has_discount:
+        list_price = invoice.amount_excl + order.discount_amount
+        data = [
+            ["Description", "Amount (EUR)"],
+            [description, f"{list_price:.2f}"],
+            [f"Discount ({order.discount_code} -{order.discount_percentage:.0f}%)", f"-{order.discount_amount:.2f}"],
+            ["Net price", f"{invoice.amount_excl:.2f}"],
+            ["VAT", f"{invoice.vat:.2f}"],
+            ["Total to pay", f"{invoice.total:.2f}"],
+        ]
+    else:
+        data = [
+            ["Description", "Amount (EUR)"],
+            [description, f"{invoice.amount_excl:.2f}"],
+            ["VAT", f"{invoice.vat:.2f}"],
+            ["Total to pay", f"{invoice.total:.2f}"],
+        ]
     table = Table(data, colWidths=[120 * mm, 40 * mm])
     table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eef2f7")), ("ALIGN", (1, 0), (1, -1), "RIGHT"),

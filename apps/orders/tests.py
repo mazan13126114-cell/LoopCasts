@@ -101,11 +101,15 @@ def test_eu_company_without_vat_number_pays_vat_and_invalid_vat_is_rejected(clie
 
 @pytest.mark.django_db
 def test_company_needs_a_name_single_needs_a_course_and_discount_is_checked(client):
+    from datetime import date as _date
+    from unittest.mock import patch
     assert b"company name" in post_order(client, customer_type="company").content
     single = Product.objects.get(code="single").pk
     assert b"choose the course" in post_order(client, product=single).content
     course = Course.objects.create(title="Intro", slug="intro", status="live")
-    post_order(client, product=single, course=course.pk, discount_code="blackfriday")
+    # BLACKFRIDAY now has valid dates 2025-11-24..2025-12-01; use a date inside that window
+    with patch("apps.orders.forms.timezone.localdate", return_value=_date(2025, 11, 25)):
+        post_order(client, product=single, course=course.pk, discount_code="blackfriday")
     o = Order.objects.get()
     assert o.course == course and o.discount_code == "BLACKFRIDAY"
     assert (o.price_excl, o.vat_amount, o.total) == (Decimal("27.30"), Decimal("5.73"), Decimal("33.03"))
@@ -161,7 +165,96 @@ def test_discount_code_from_the_table_is_applied_and_its_rules_are_enforced(clie
 
 
 @pytest.mark.django_db
-def test_seeded_discounts_blackfriday_assumption_and_summer26_inactive():
-    bf, summer = Discount.objects.get(code="BLACKFRIDAY"), Discount.objects.get(code="SUMMER26")
-    assert bf.percentage == Decimal("30.00") and bf.active and "ASSUMPTION, TO CONFIRM" in bf.notes
-    assert not summer.active and "TO CONFIRM" in summer.notes
+def test_seeded_discounts_step7a():
+    from datetime import date as _date
+    bf = Discount.objects.get(code="BLACKFRIDAY")
+    assert bf.percentage == Decimal("30.00") and bf.active
+    assert bf.valid_from == _date(2025, 11, 24) and bf.valid_to == _date(2025, 12, 1)
+    assert "BF" in [a.strip().upper() for a in bf.aliases.split(",")]
+    # applies to all 4 products
+    assert bf.products.count() == 4
+
+    summer = Discount.objects.get(code="SUMMER26")
+    assert summer.active and summer.percentage == Decimal("20.00")
+    assert summer.valid_from == _date(2026, 6, 25) and summer.valid_to == _date(2026, 7, 15)
+    assert summer.products.filter(code="yearly").exists()
+    assert summer.products.count() == 1
+
+    student = Discount.objects.get(code="STUDENT")
+    assert not student.active and "OPEN POLICY QUESTION" in student.notes
+
+
+@pytest.mark.django_db
+def test_blackfriday_inside_outside_dates_and_wrong_product(client):
+    from datetime import date as _date
+    from unittest.mock import patch
+    bf = Discount.objects.get(code="BLACKFRIDAY")
+    yearly = Product.objects.get(code="yearly")
+
+    # inside dates: should work (patch localdate to 2025-11-25)
+    with patch("apps.orders.forms.timezone.localdate", return_value=_date(2025, 11, 25)):
+        resp = post_order(client, discount_code="BLACKFRIDAY")
+    assert resp.status_code == 302
+    o = Order.objects.get()
+    assert o.discount_code == "BLACKFRIDAY" and o.discount_percentage == Decimal("30.00")
+    assert o.discount_amount == (Decimal("149.00") - o.price_excl)
+    Order.objects.all().delete()
+
+    # outside dates (before)
+    with patch("apps.orders.forms.timezone.localdate", return_value=_date(2025, 11, 1)):
+        resp = post_order(client, discount_code="BLACKFRIDAY")
+    assert b"valid from" in resp.content
+
+    # outside dates (after)
+    with patch("apps.orders.forms.timezone.localdate", return_value=_date(2025, 12, 5)):
+        resp = post_order(client, discount_code="BLACKFRIDAY")
+    assert b"expired" in resp.content
+
+
+@pytest.mark.django_db
+def test_summer26_inside_outside_dates_and_wrong_product(client):
+    from datetime import date as _date
+    from unittest.mock import patch
+    summer = Discount.objects.get(code="SUMMER26")
+    yearly = Product.objects.get(code="yearly")
+    monthly = Product.objects.get(code="monthly")
+
+    # inside dates, correct product (yearly)
+    with patch("apps.orders.forms.timezone.localdate", return_value=_date(2026, 7, 1)):
+        resp = post_order(client, discount_code="SUMMER26")
+    assert resp.status_code == 302
+    o = Order.objects.get()
+    assert o.discount_code == "SUMMER26" and o.discount_percentage == Decimal("20.00")
+    Order.objects.all().delete()
+
+    # wrong product (monthly)
+    with patch("apps.orders.forms.timezone.localdate", return_value=_date(2026, 7, 1)):
+        resp = post_order(client, email="x@example.com", product=monthly.pk, discount_code="SUMMER26")
+    assert b"not valid for the chosen product" in resp.content
+
+    # outside dates
+    with patch("apps.orders.forms.timezone.localdate", return_value=_date(2026, 8, 1)):
+        resp = post_order(client, email="y@example.com", discount_code="SUMMER26")
+    assert b"expired" in resp.content
+
+
+@pytest.mark.django_db
+def test_student_discount_is_inactive(client):
+    resp = post_order(client, discount_code="STUDENT")
+    assert b"not valid" in resp.content
+    assert Order.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_discount_amount_and_percentage_recorded_on_order(client):
+    from datetime import date as _date
+    from unittest.mock import patch
+    with patch("apps.orders.forms.timezone.localdate", return_value=_date(2026, 7, 1)):
+        resp = post_order(client, discount_code="SUMMER26")
+    assert resp.status_code == 302
+    o = Order.objects.get()
+    assert o.discount_code == "SUMMER26"
+    assert o.discount_percentage == Decimal("20.00")
+    # 149 * 0.80 = 119.20; discount_amount = 149 - 119.20 = 29.80
+    assert o.discount_amount == Decimal("29.80")
+    assert o.price_excl == Decimal("119.20")

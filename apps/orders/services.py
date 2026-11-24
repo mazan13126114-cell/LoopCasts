@@ -14,17 +14,19 @@ from apps.imports.textutil import norm_key
 from .models import Discount, Order
 
 def apply_discount(price, discount):
-    """Price after the percentage of a Discount row (None = no discount). Returns (price, code)."""
+    """Price after the percentage of a Discount row (None = no discount). Returns (discounted_price, code, amount, pct)."""
     if discount is None:
-        return price, ""
+        return price, "", Decimal("0.00"), Decimal("0.00")
     factor = (Decimal(100) - discount.percentage) / Decimal(100)
-    return (price * factor).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), discount.code
+    discounted = (price * factor).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    amount = (price - discounted).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return discounted, discount.code, amount, discount.percentage
 
 
 def quote(product, country, vat_number, is_company, discount=None):
-    """Everything the customer sees on the confirmation page, computed with the VAT rules."""
-    price, code = apply_discount(product.price_excl, discount)
-    return calculate_vat(price, country, normalize(vat_number), is_company=is_company), code
+    """Everything the customer sees on the confirmation page, computed with the VAT rules. Returns (vat_result, code, discount_amount, discount_pct)."""
+    price, code, disc_amount, disc_pct = apply_discount(product.price_excl, discount)
+    return calculate_vat(price, country, normalize(vat_number), is_company=is_company), code, disc_amount, disc_pct
 
 
 def find_discount_in_text(text, discounts=None):
@@ -43,7 +45,7 @@ def create_pending_order(data):
     """Create (or reuse) the customer and save a pending Order. `data` is the cleaned form data."""
     is_company = data["customer_type"] == "company"
     vat_number = normalize(data.get("vat_number")) if is_company else ""
-    result, code = quote(data["product"], data["country"], vat_number, is_company, data.get("discount"))
+    result, code, disc_amount, disc_pct = quote(data["product"], data["country"], vat_number, is_company, data.get("discount"))
 
     customer, created = Customer.objects.get_or_create(email=data["email"])
     updates = {
@@ -59,7 +61,8 @@ def create_pending_order(data):
     return Order.objects.create(
         customer=customer, product=data["product"],
         course=data.get("course") if data["product"].code == "single" else None,
-        order_date=timezone.localdate(), country=data["country"], price_excl=result.price_excl, discount_code=code,
+        order_date=timezone.localdate(), country=data["country"], price_excl=result.price_excl,
+        discount_code=code, discount_amount=disc_amount, discount_percentage=disc_pct,
         vat_rate=result.vat_rate, vat_amount=result.vat_amount, total=result.total, reverse_charge=result.reverse_charge,
         status="pending", source="web", remark="company order" if is_company else "",
     )

@@ -39,7 +39,7 @@ def create_invoice(order, today=None):
         amount_excl=order.price_excl, vat=order.vat_amount, total=order.total, status="open",
     )
     invoice.save()
-    pdf = render_invoice_pdf(invoice, customer, describe_order(order))
+    pdf = render_invoice_pdf(invoice, customer, describe_order(order), order=order)
     invoice.pdf.save(f"{invoice.number}.pdf", ContentFile(pdf), save=True)
     order.status = "invoiced"
     order.invoice_nr = invoice.number

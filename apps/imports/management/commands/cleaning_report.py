@@ -89,6 +89,9 @@ class Command(BaseCommand):
             lines += [f"- {k.replace('_', ' ')}: {v}" for k, v in c.items()]
             lines += ["", "## Order problems by type", ""]
             lines += [f"- {k}: {v}" for k, v in sorted(orders.stats.get("problems", {}).items())]
+            lines += ["", "## Discounts in imported orders", "",
+                      f"- Orders with a discount code in the remark: {orders.stats.get('orders_with_discount', 0)}",
+                      f"- Orders whose price differs from the product list price: {orders.stats.get('orders_price_differs_from_list', 0)}"]
 
         ambiguous = swapped = 0
         for run in runs.values():

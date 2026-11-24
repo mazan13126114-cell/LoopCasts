@@ -70,6 +70,10 @@ class Order(models.Model):
     country = models.CharField(max_length=2, blank=True)
     price_excl = models.DecimalField(max_digits=10, decimal_places=2)
     discount_code = models.CharField(max_length=50, blank=True)
+    discount_percentage = models.DecimalField(max_digits=5, decimal_places=2, default=0,
+                                              help_text="Percentage discounted, e.g. 30.00. 0 means no discount.")
+    discount_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0,
+                                          help_text="Amount subtracted from the list price (list_price - price_excl).")
     vat_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0)
     vat_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     total = models.DecimalField(max_digits=10, decimal_places=2)

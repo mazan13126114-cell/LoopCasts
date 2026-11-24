@@ -497,6 +497,21 @@ In plain words, for when an import says something is wrong:
 4. **Run it again.** Imports are idempotent: running again updates rows instead of duplicating them. Check that the number of problems went down, and that the report still shows the expected counts.
 5. **Write down what you decided** in the "notes" field of the rule or discount (who, why). Assumptions go in the notes as "ASSUMPTION, TO CONFIRM" until the company confirms them (BLACKFRIDAY 30% is one).
 
+### Step 7a - Discounts: confirmed data, discount amounts on orders, invoice breakdown
+- **Date / commit**: 2026-11-24 / (hash added after push)
+- **What I did and why**: Updated the two seeded discounts with the evidence from the files, added a Student discount placeholder, and recorded the discount amount and percentage on each order so the invoice can show "list price, discount, net price".
+- **Files**: `apps/orders/migrations/0006_update_discounts.py`, `0007_discount_amount_percentage.py`, `apps/orders/models.py` (two new fields), `apps/orders/services.py` (apply_discount and quote now return the amount and pct), `apps/imports/importers/orders.py` (discount_amount and discount_percentage written on import), `apps/billing/pdf.py` (discount breakdown in the PDF), `apps/imports/management/commands/cleaning_report.py` (discount section), `apps/orders/tests.py` (new tests for all three discounts).
+- **How it works**: `apply_discount` returns `(price, code, amount, pct)`. For web orders, `create_pending_order` saves them. For imported orders, the importer computes `list_price - actual_price` when a discount code was found in the remark. The PDF shows the full breakdown only when `discount_amount > 0`.
+- **Decisions**: SUMMER26 at 20%, yearly only, 2026-06-25 to 2026-07-15 — source: newsletter dated 2026-06-25. BLACKFRIDAY dates set to observed window 2025-11-24 to 2025-12-01, all four products; 30% stays an assumption to confirm. STUDENT added inactive at 0% with an "OPEN POLICY QUESTION" note because no percentage was given and about 10 orders mention it.
+- **How to say this to the teacher**: "The dates and products for BLACKFRIDAY came from the order files; the SUMMER26 percentage came from the newsletter. No fact was invented. When a discount changes the price, the invoice shows the original list price, the discount line and the net price."
+- **Likely teacher questions**: (1) How do you know BLACKFRIDAY is 30%? Orders say "BF -30%" in the remark; it's marked ASSUMPTION, TO CONFIRM. (2) Why is STUDENT inactive? No percentage was given; activating it without a number would create invoices at the wrong price. (3) Where is the discount stored on the order? In discount_code, discount_percentage and discount_amount.
+- **Demo**: place an order with SUMMER26 (use a date in July 2026 or set the expiry to null temporarily), create an invoice, download the PDF — it should show "list price / discount / net price / VAT / total".
+
+## Assumptions to confirm
+- BLACKFRIDAY 30%: seen in order remarks ("BF -30%"), official rate not confirmed.
+- STUDENT discount: about 10 orders mention "student, discount? ask M." — no percentage, left inactive.
+- SUMMER26: 20% from the 2026-06-25 newsletter; dates set accordingly.
+
 ## AI use
 
 An AI coding assistant (Claude Code, model Claude Sonnet 5.5) helped me write the code, the tests and this document, step by step, following the brief I gave it. It ran the tests and the Django checks after every
@@ -538,12 +553,13 @@ step and made one commit per step. In my own words:
 - The first commit contains raw company data (including the passwords file) in git history. It was not rewritten. Change those passwords; for a clean public repository, recreate it without that history.
 - `Invoice.number` is not unique in the database (the brief says unique) because the real register has two duplicated numbers that must be imported and reported. New numbers cannot duplicate (locked counter).
 - The VIES check of VAT numbers is a placeholder: only the format is checked.
-- Assumptions to confirm with the company: BLACKFRIDAY = 30% discount; single courses have no end date; Belgian companies pay 21% even with a VAT number; list contacts have consent "unknown".
+- Assumptions to confirm with the company: BLACKFRIDAY = 30% (observed in remarks, see notes in admin); STUDENT discount percentage unknown (inactive); single courses have no end date; Belgian companies pay 21% even with a VAT number; list contacts have consent "unknown".
 - The 1272 monthly invoices cannot be VAT-checked (their customers have no known country). 1182 website accounts have no order in the 2025-2026 order files.
 - Left for humans after cleaning: duplicate and missing invoice numbers, 8 invoices with a VAT difference, 23 single-course orders with an ambiguous course name, 66 companies without VAT number, 30 invalid newsletter emails, 3 public videos, 123 expired-but-active accounts.
 - Not used on purpose: the passwords file, the invoice PDFs of 2026, the two mail inboxes (orders and support), the newsletter Word file and the Dropbox handbook texts (read-only context for me).
 - E-mails are printed in the console, not sent. Invoice PDFs are stored on local disk (temporary on the free Render plan).
-- Step 6: the sheet names ("orders", "2026", "monthly", "catalogue", "list") and the rule that the invoice colour sits on the first cell of a row are still fixed in the code. **SUMMER26** was given without a percentage and is not in the order files: it is seeded inactive with 0% (see its notes); BLACKFRIDAY 30% stays an assumption to confirm.
+- Step 6: the sheet names ("orders", "2026", "monthly", "catalogue", "list") and the rule that the invoice colour sits on the first cell of a row are still fixed in the code.
+- Step 7a: SUMMER26 is now 20%, yearly only, active, 2026-06-25 to 2026-07-15 (from newsletter). BLACKFRIDAY has dates 2025-11-24 to 2025-12-01 (observed window); 30% remains an assumption. STUDENT is inactive at 0%.
 - Local Python is 3.13; Render is set to 3.12.8 (the code works on both).
 
 **Next steps**: send real e-mails (set-password and renewal reminders), real VIES lookup, import the 2026 invoice PDFs and the order e-mails, the MCP server (shown in the architecture picture as "later"), deploy the demo on Render.
