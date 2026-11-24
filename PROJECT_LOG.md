@@ -172,7 +172,7 @@ flowchart LR
 - **Demo**: `python manage.py import_bank --dry-run`, then run twice and compare "payments_total"; /admin/billing/payment/.
 
 ### Step 3d - Import website members (`import_users`)
-- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **Date / commit**: 2026-11-24 / 36279bc
 - **What I did and why**: Read the phpMyAdmin dump of the website's members table (1961 rows) and created an Account for each member plus a
   Customer (by email) and a Django login user. Why: the website decides who may watch videos, but nobody checked it against orders and
   invoices; this import makes mismatches visible (expired but still active, duplicate emails, members without orders).
@@ -189,6 +189,27 @@ flowchart LR
 - **Likely teacher questions**: (1) Why not keep the MD5 hashes? MD5 is broken and fast to crack. (2) What is an unusable password? A marker
   so nobody can log in until a reset link is used. (3) Why 1182 accounts without an order? Orders only cover 2025-2026; older members have no order rows.
 - **Demo**: `python manage.py import_users --dry-run`; in /admin/accounts/account/ filter on "active" and sort by end date.
+
+### Step 3e - Import courses and Vimeo videos (`import_courses`)
+- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **What I did and why**: Imported the course catalogue (60 courses) and the Vimeo export (599 videos). Each video is linked to its course by
+  folder name = course title. I also improved the course matching of single-course orders from Step 3a. Why: the company sells single
+  courses and wants to know which videos belong to which course, which videos are public by mistake and which courses have no videos.
+- **Files**: `apps/imports/importers/courses.py`, `apps/imports/management/commands/import_courses.py`, matcher update in
+  `apps/imports/importers/orders.py`, tests in `apps/imports/tests.py`.
+- **How it works**: levels easy/medium/expert become beginner/intermediate/advanced (capitals ignored). Durations in many styles ("1h20", "55 min",
+  "1:45:00", "1h 20", "80") become minutes; "?" is reported, not guessed. A date without year (e.g. "12 okt") is reported. Vimeo videos whose privacy
+  is not "disable" are flagged as public by mistake. A course without a Vimeo folder, and a video count that differs from the catalogue, are reported.
+  For single-course orders the text after "course:" is matched: exact, title at the start, unique partial name, or fuzzy (>= 0.8);
+  if several titles fit it is "ambiguous" and left for a human.
+- **Decisions and alternatives**: Pure fuzzy matching would link "webhooks" to a random course; the staged rules link only when only one course fits.
+  Re-running `import_orders` after the courses are loaded fills the course field (idempotent).
+- **Problems met**: first version matched 115 of 181 single-course orders because the remark has short names and extra text; the staged matcher links 158.
+- **How to say this to the teacher**: "The catalogue and the Vimeo list are cleaned and linked. Three videos are public by mistake, no video has captions,
+  and one course has no Vimeo folder. Order remarks are matched to courses only when exactly one course fits."
+- **Likely teacher questions**: (1) Why not accept the closest title? A wrong course means a wrong access right. (2) What does privacy "disable" mean?
+  The video can only be embedded on allowed domains. (3) Why 2 unparseable durations? One "?" and one empty cell.
+- **Demo**: `python manage.py import_courses --dry-run`; /admin/courses/video/ filter on privacy "anybody".
 
 ## Data cleaning findings
 
@@ -211,6 +232,10 @@ yearly invoice number, 215 with a monthly invoice number, 0 with a structured re
 **Website members (3d)**: 1961 accounts (1238 active, 723 inactive). 123 active accounts with an end date before 2026-06-30; 507 active accounts
 without any end date; 20 emails used more than once (41 rows); 1182 accounts whose customer has no order. All imported users have an unusable password.
 
+**Courses (3e)**: 60 courses, 599 videos, 59 Vimeo folders (all match a course title), 1 catalogue course without Vimeo folder, 3 videos not private
+(flagged public by mistake), 0 videos with captions, 2 durations not understood, 4 courses without a level, 1 publication date without year,
+4 courses whose video count differs from Vimeo. Single-course orders: 181, of which 158 linked to a course and 23 ambiguous (one short name fits several courses).
+
 ## AI use
 
 An AI coding assistant (Claude Code) helps write code and documentation in this project. I give the requirements, review the code,
@@ -223,6 +248,6 @@ run the tests and decide what to keep. The assistant is told never to read the p
 
 - The first commit contains raw data in git history (see Step 0).
 - Monthly invoices cannot be VAT-checked (customers without country).
-- Next: Step 3e, import courses and Vimeo videos.
+- Next: Step 3f, import the newsletter list and unsubscribe e-mails.
 
 

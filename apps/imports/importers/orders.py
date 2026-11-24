@@ -31,17 +31,43 @@ def read_rows(path):
 
 
 class CourseMatcher:
+    """Match the free text after 'course:' to a catalogue title, without silent guesses.
+
+    Order of rules: exact; the title is at the start of the text (noise follows); the text is the start of exactly one title or a
+    phrase inside exactly one title; fuzzy match with ratio >= 0.8. Several candidates -> ambiguous -> no match.
+    `last_method` tells how the last match was made ('exact', 'title_prefix', 'unique_partial', 'fuzzy', 'ambiguous', 'none').
+    """
+
     def __init__(self):
         self.titles = {norm_key(c.title): c for c in Course.objects.all()}
+        self.last_method = "none"
+
+    def _result(self, method, course=None):
+        self.last_method = method
+        return course
 
     def match(self, text):
         key = norm_key(text)
         if not key or not self.titles:
-            return None
+            return self._result("none")
         if key in self.titles:
-            return self.titles[key]
+            return self._result("exact", self.titles[key])
+        starts = [t for t in self.titles if key.startswith(t + " ")]
+        if starts:
+            best = max(starts, key=len)
+            return self._result("title_prefix", self.titles[best])
+        words = key.split()
+        for n in range(len(words), 0, -1):  # longest leading words first, so trailing noise is dropped
+            phrase = " ".join(words[:n])
+            hits = [t for t in self.titles if t.startswith(phrase + " ") or f" {phrase} " in f" {t} " or t.endswith(" " + phrase)]
+            if len(hits) == 1:
+                return self._result("unique_partial", self.titles[hits[0]])
+            if len(hits) > 1:
+                return self._result("ambiguous")
         close = difflib.get_close_matches(key, list(self.titles), n=1, cutoff=0.8)
-        return self.titles[close[0]] if close else None
+        if close:
+            return self._result("fuzzy", self.titles[close[0]])
+        return self._result("none")
 
 
 def clean_row(values, default_year):
@@ -126,8 +152,11 @@ def import_file(rel_path, year, raw_dir, run_id, matcher, stats):
         if row["product"] == "single":
             m = re.match(r"\s*course\s*:\s*(.+)", row["remark"], re.I)
             course = matcher.match(m.group(1)) if m else None
+            if m:
+                problem_counts[f"course match: {matcher.last_method} (info)"] += 1
             if course is None:
-                text = "single course: course not found in catalogue" if m else "single course without 'course:' remark"
+                text = {"ambiguous": "single course: several catalogue titles fit; not linked"}.get(
+                    matcher.last_method, "single course: course not found in catalogue") if m else "single course without 'course:' remark"
                 log.add(rownum, "remark", row["remark"], text, "warning")
                 problem_counts[text] += 1
 

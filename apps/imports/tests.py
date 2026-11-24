@@ -236,3 +236,50 @@ def test_import_users_ignores_password_and_reports_expired_and_duplicates(tmp_pa
     from apps.imports.models import ImportRun
     s = ImportRun.objects.get(command="import_users").stats
     assert s["active_but_expired"] == 1 and s["emails_appearing_more_than_once"] == 1
+
+
+# ------------------------------------------------------------------ 3e courses
+
+from apps.courses.models import Video  # noqa: E402
+from apps.imports.importers.courses import parse_duration_minutes  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    "raw, minutes",
+    [("1h20", 80), ("55 min", 55), ("55min", 55), ("1:45:00", 105), ("1h 20", 80), ("80", 80), (80, 80), ("2h", 120), ("?", None), (None, None)],
+)
+def test_parse_duration_minutes(raw, minutes):
+    assert parse_duration_minutes(raw) == minutes
+
+
+@pytest.mark.django_db
+def test_import_courses_levels_privacy_and_idempotency(tmp_path):
+    d = tmp_path / "Courses"
+    d.mkdir()
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "catalogue"
+    ws.append(["title", "level", "videos", "total_duration", "status", "published", "single_price"])
+    ws.append(["Intro to Python", "Easy", 2, "1h20", "live", "05/01/2026", 39])
+    ws.append(["Advanced SQL", "EXPERT", "3", "?", "retired", datetime(2025, 3, 1), None])
+    ws.append(["Lonely Course", None, 1, "55 min", "draft", None, 39])
+    wb.save(d / "course catalogue.xlsx")
+    (d / "vimeo export 2026-06-30.csv").write_text(
+        "video_id,title,folder,duration_seconds,privacy,embed_domains,has_description,has_chapters,has_captions,uploaded\n"
+        "111,Lesson 1,Intro to Python,300,disable,x.com,True,False,False,2026-01-01\n"
+        "222,Lesson 2,intro to python,400,anybody,x.com,True,True,False,2026-01-02\n"
+        "333,Lesson 3,Advanced SQL,500,disable,x.com,False,False,False,2026-01-03\n",
+        encoding="utf-8",
+    )
+    out = open(tmp_path / "o.txt", "w")
+    for _ in range(2):
+        call_command("import_courses", raw_dir=str(tmp_path), stdout=out)
+    assert Course.objects.count() == 3 and Video.objects.count() == 3
+    py = Course.objects.get(title="Intro to Python")
+    assert (py.level, py.duration_minutes, py.published, py.status) == ("beginner", 80, date(2026, 1, 5), "live")
+    assert Course.objects.get(title="Advanced SQL").level == "advanced"
+    assert Course.objects.get(title="Advanced SQL").duration_minutes is None
+    assert py.videos.count() == 2
+    from apps.imports.models import ImportRun
+    s = ImportRun.objects.get(command="import_courses").stats
+    assert s["videos_public_by_mistake"] == 1 and s["catalogue_courses_without_vimeo_folder"] == 1 and s["videos_with_captions"] == 0
