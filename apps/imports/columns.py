@@ -104,7 +104,7 @@ def resolve_columns(spec_name, header, source):
     missing = [(c, a) for c, req, a in COLUMNS[spec_name] if req and found[c] is None]
     if missing:
         seen = ", ".join(repr(str(h)) for h in (header or []) if h not in (None, "")) or "(empty header row)"
-        lines = [f"- required column '{c}' not found; accepted headers: {', '.join([c] + a)}" for c, a in missing]
+        lines = [f"- required column '{c}' not found; accepted headers: {', '.join(dict.fromkeys([c] + a))}" for c, a in missing]
         raise MissingColumnsError(
             f"Cannot import {source}: {len(missing)} required column(s) missing.\n" + "\n".join(lines)
             + f"\nHeaders found: {seen}\nFix the header in the file, or add the new spelling to apps/imports/columns.py."
