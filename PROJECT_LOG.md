@@ -131,7 +131,7 @@ flowchart LR
   /admin/imports/importissue/ and filter on severity.
 
 ### Step 3b - Import invoices (`import_invoices`)
-- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **Date / commit**: 2026-11-24 / db7ad13
 - **What I did and why**: Imported the invoice register: sheet "2026" (282 invoices) and sheet "monthly" (1272 small monthly invoices).
   The payment status is not a column but the colour of the first cell, so the command reads the cell fill. Why: the company decides
   "paid / paid with wrong amount / still open" by colour only; in a database this must become a real status that can be queried.
@@ -153,6 +153,24 @@ flowchart LR
 - **Demo**: `python manage.py import_invoices --dry-run` and look at "duplicate_invoice_numbers" and "missing_invoice_numbers", then
   /admin/billing/invoice/ with the status filter.
 
+### Step 3c - Import bank payments (`import_bank`)
+- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **What I did and why**: Imported the KBC bank export (1486 lines) and kept the 1450 incoming payments as Payment rows. Why: Marieke
+  currently looks at the bank app and compares by eye; with payments in the database we can match them to invoices automatically (Step 4c).
+- **Files**: `apps/imports/importers/bank.py`, `apps/imports/management/commands/import_bank.py`, test in `apps/imports/tests.py`.
+- **How it works**: the CSV is read with `;` as separator and a decimal comma. Dates are day/month/year. Negative amounts (36 outgoing lines)
+  are skipped, and the balance column is never stored. Each line gets a fingerprint (hash of its content) so a second run updates instead of duplicating;
+  two truly identical lines on the same day are kept apart by a counter. The command counts messages that are empty (225), contain a
+  yearly invoice number like 2026-0123 (61), a monthly number like M26-01-001 (215) or a valid structured reference (0).
+- **Decisions and alternatives**: The balance is not stored because it is not needed and would only go out of date. Payments are not matched
+  here; matching is a separate, reviewable step (4c) because a wrong automatic match is worse than an unmatched payment.
+- **Problems met**: the first count of "invoice numbers in messages" was 276 because monthly numbers were counted too; now reported separately.
+- **How to say this to the teacher**: "Only money that came in is imported, once, with a fingerprint per line. No balances and no printing
+  of names. Matching with invoices is a later step that a person confirms."
+- **Likely teacher questions**: (1) Why a hash? KBC lines have no unique id. (2) Why skip outgoing lines? We only need customer payments.
+  (3) Is the IBAN of a customer personal data? Yes, so it stays in the private database and never in reports or the public demo.
+- **Demo**: `python manage.py import_bank --dry-run`, then run twice and compare "payments_total"; /admin/billing/payment/.
+
 ## Data cleaning findings
 
 (Counts only.)
@@ -168,6 +186,9 @@ Left for humans: single-course orders whose course must be matched (after Step 3
 Duplicate invoice numbers: 2 (2026-0029, 2026-0071). Missing numbers: 3 (2026-0023, 2026-0088, 2026-0241). 8 invoices whose VAT differs
 from the rules, 3 whose amount + VAT is not the total. Left for humans: duplicates, gaps, the VAT mismatches.
 
+**Bank (3c)**: 1486 lines, 1450 incoming imported, 36 outgoing skipped, 0 unparseable. Incoming: 225 with empty message, 61 with a
+yearly invoice number, 215 with a monthly invoice number, 0 with a structured reference. Left for humans: payments without any hint (matched in Step 4c).
+
 ## AI use
 
 An AI coding assistant (Claude Code) helps write code and documentation in this project. I give the requirements, review the code,
@@ -180,6 +201,6 @@ run the tests and decide what to keep. The assistant is told never to read the p
 
 - The first commit contains raw data in git history (see Step 0).
 - Monthly invoices cannot be VAT-checked (customers without country).
-- Next: Step 3c, import bank payments.
+- Next: Step 3d, import website users.
 
 

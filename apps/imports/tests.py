@@ -165,3 +165,29 @@ def test_import_invoices_colours_gaps_duplicates_and_idempotency(tmp_path):
     s = ImportRun.objects.get(command="import_invoices").stats
     assert s["missing_invoice_numbers"] == ["2025-0003"] and s["duplicate_invoice_numbers"] == ["2025-0004"]
     assert s["sheets"]["2026"]["vat_mismatch"] == 1  # invoice 0002 is a NL company: reverse charge, register says 31.29
+
+
+# ------------------------------------------------------------------ 3c bank
+
+from apps.billing.models import Payment  # noqa: E402
+
+
+@pytest.mark.django_db
+def test_import_bank_incoming_only_idempotent_no_balance(tmp_path):
+    p = tmp_path / "ADMIN (new)" / "bank" / "KBC export 2026-01-01 to 2026-06-30.csv"
+    p.parent.mkdir(parents=True)
+    p.write_text(
+        "Rekeningnummer;Datum;Bedrag;Munt;Naam tegenpartij;Rekening tegenpartij;Vrije mededeling;Saldo\n"
+        "BE00;05/01/2026;180,29;EUR;Alice;BE11;2026-0001 thanks;10000,00\n"
+        "BE00;05/01/2026;180,29;EUR;Alice;BE11;2026-0001 thanks;10180,29\n"   # same line twice, different balance
+        "BE00;06/01/2026;-50,00;EUR;Supplier;BE22;rent;9000,00\n"
+        "BE00;07/01/2026;15,00;EUR;Bob;BE33;;9015,00\n",
+        encoding="utf-8",
+    )
+    out = open(tmp_path / "o.txt", "w")
+    call_command("import_bank", raw_dir=str(tmp_path), stdout=out)
+    call_command("import_bank", raw_dir=str(tmp_path), stdout=out)
+    assert Payment.objects.count() == 3  # outgoing skipped; identical lines kept apart; no duplicates on re-run
+    pay = Payment.objects.get(counterparty_name="Bob")
+    assert pay.amount == Decimal("15.00") and pay.booking_date == date(2026, 1, 7) and pay.message == ""
+    assert not hasattr(pay, "balance")
