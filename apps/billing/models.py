@@ -60,6 +60,7 @@ class Payment(models.Model):
     matched_invoice = models.ForeignKey(Invoice, null=True, blank=True, on_delete=models.SET_NULL, related_name="payments")
     match_method = models.CharField(max_length=20, choices=METHOD_CHOICES, blank=True)
     imported_from = models.CharField(max_length=200, blank=True)
+    upload_batch = models.CharField(max_length=40, blank=True, db_index=True, help_text="Set by /bank/upload; the review page shows one batch.")
     line_hash = models.CharField(max_length=64, unique=True, null=True, blank=True, help_text="Hash of the source line, for idempotent imports.")
 
     class Meta:

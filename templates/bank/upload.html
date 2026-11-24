@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Bank upload - LoopCasts{% endblock %}
+{% block content %}
+<h1>Upload the KBC export</h1>
+<p class="muted">Choose the CSV (semicolon separated). Incoming payments are matched to open invoices: first by structured reference or invoice number,
+then by exact amount plus a similar name. Nothing is marked as paid until you confirm it on the next page.</p>
+<form method="post" enctype="multipart/form-data" class="form">
+  {% csrf_token %}
+  <div class="field"><label for="file">KBC CSV file</label><input type="file" id="file" name="file" accept=".csv,text/csv" required></div>
+  <button type="submit">Upload and match</button>
+</form>
+{% endblock %}

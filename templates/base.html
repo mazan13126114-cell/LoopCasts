@@ -11,7 +11,7 @@
     <a class="brand" href="/">LoopCasts</a>
     <nav>
       <a href="{% url 'order_form' %}">Order</a>
-      {% if user.is_staff %}<a href="/admin/">Admin</a>{% endif %}
+      {% if user.is_staff %}<a href="{% url 'bank_upload' %}">Bank upload</a><a href="/admin/">Admin</a>{% endif %}
     </nav>
   </header>
   <main class="container">

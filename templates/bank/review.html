@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Review payments - LoopCasts{% endblock %}
+{% block content %}
+<h1>Review bank payments</h1>
+<div class="grid">
+  <div class="stat"><div class="value">{{ counts.matched }}</div>Matched</div>
+  <div class="stat warn"><div class="value">{{ counts.uncertain }}</div>Uncertain</div>
+  <div class="stat bad"><div class="value">{{ counts.unmatched }}</div>Unmatched</div>
+  <div class="stat"><div class="value">{{ done }}</div>Confirmed in this batch</div>
+</div>
+<p><a href="{% url 'bank_upload' %}" class="button secondary">Upload another file</a></p>
+
+<h2>Matched <span class="badge ok">{{ counts.matched }}</span></h2>
+{% if groups.matched %}
+<form method="post" action="{% url 'bank_confirm' batch %}">{% csrf_token %}
+  <input type="hidden" name="all_matched" value="1">
+  <button type="submit">Confirm all {{ counts.matched }} matched payments</button>
+</form>
+{% endif %}
+{% include "bank/_table.html" with rows=groups.matched kind="matched" %}
+
+<h2>Uncertain <span class="badge warn">{{ counts.uncertain }}</span></h2>
+<p class="muted">A human decision is needed: check the suggestion, change the invoice number if needed, then confirm.</p>
+{% include "bank/_table.html" with rows=groups.uncertain kind="uncertain" %}
+
+<h2>Unmatched <span class="badge bad">{{ counts.unmatched }}</span></h2>
+<p class="muted">Type the number of the invoice this payment belongs to, or leave it (e.g. private transfers).</p>
+{% include "bank/_table.html" with rows=groups.unmatched kind="unmatched" %}
+{% endblock %}

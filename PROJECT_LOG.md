@@ -271,7 +271,7 @@ flowchart LR
   reverse charge, (c) country United States: total 149.00. Then see the pending orders in /admin/orders/order/.
 
 ### Step 4b - Admin actions: "Create invoice" and "Mark as paid"
-- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **Date / commit**: 2026-11-24 / 02a6356
 - **What I did and why**: In the order list of the admin, staff can select orders and run two actions. "Create invoice" gives the order the next invoice number, builds a PDF
   that shows the Belgian payment reference and sets the order to *invoiced*. "Mark as paid" sets invoice and order to *paid*, activates (or extends) the customer's Account with
   start and end dates, creates the login user if needed and prints a one-time "set your password" link in the console (stand-in for an e-mail). Why: this is exactly the
@@ -293,6 +293,26 @@ flowchart LR
   Passwords must never be sent or stored in plain text. (3) What if someone is marked paid twice? The second time is refused.
 - **Demo**: run the app, log in at /admin/, open Orders, tick a pending order, choose "Create invoice", then "Mark as paid"; look at the invoice PDF under Invoices and at the printed link in the terminal.
   (Use fake data for demos: the console prints the recipient address.)
+
+### Step 4c - Bank upload and matching (/bank/upload)
+- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **What I did and why**: A staff-only page where Marieke uploads the KBC CSV. The app saves the incoming payments, suggests which open invoice each one pays and shows a
+  review table split into *matched*, *uncertain* and *unmatched*, each row with a one-click "Confirm" (and one button "Confirm all matched"). Confirming marks the invoice paid
+  (or "paid with wrong amount"), links the payment to the invoice and activates the account. Why: today she looks at the bank app and colours Excel cells by hand.
+- **Files**: `apps/billing/matching.py` (the matching rules, pure and testable), `apps/billing/views.py`, `urls.py`, `templates/bank/*.html`, `Payment.upload_batch`,
+  shared CSV reader in `apps/imports/importers/bank.py`, tests `apps/billing/test_bank_matching.py`.
+- **How it works**: Rule 1: a valid structured reference or an invoice number in the message. Rule 2: the exact amount plus a similar counterparty name (>= 90% and clearly the best = matched,
+  60-90% = uncertain). A payment equal to the price without VAT is accepted as a match but the invoice becomes *paid_wrong_amount*. A payment cannot pay an invoice issued after it, and one invoice
+  is suggested for only one payment (the closest in date; a reference beats a name). Nothing is paid until a staff member confirms. Uploading the same file again creates no duplicates.
+- **Decisions and alternatives**: Matching only by amount would confuse the many 15 EUR monthly customers, so name and date are required. The confirm button re-checks everything on the server
+  (the invoice must still be open) instead of trusting the browser. File size is limited and the header must be the KBC header.
+- **Problems met**: the first version matched 613 of the 1450 imported payments because a customer who pays the same monthly amount every month matched all their payments to one open invoice.
+  After the date rule and the "one invoice, one payment" rule: 104 matched (21 by reference), 72 uncertain, 1274 unmatched (against 237 open invoices; most payments belong to invoices that are already paid).
+- **How to say this to the teacher**: "The bank upload suggests matches by reference first and by amount plus name second. A person confirms with one click, and the system will not pay an
+  invoice twice or let two payments claim the same invoice."
+- **Likely teacher questions**: (1) Why not match automatically without review? A wrong match would give someone access without paying; humans confirm. (2) How is the name compared? Text similarity ratio and shared words, ignoring accents and capitals.
+  (3) What is "paid with wrong amount"? The customer paid the price without VAT; the invoice stays visible for follow-up.
+- **Demo**: log in as staff, open /bank/upload/, upload the CSV of the fake demo data, look at the three groups, click "Confirm all matched", then check the invoice list in /admin/billing/invoice/.
 
 ## Data cleaning findings
 
@@ -323,6 +343,8 @@ without any end date; 20 emails used more than once (41 rows); 1182 accounts who
 (case, spaces, typos), 30 rows with an invalid address skipped. 46 .eml files, 45 distinct senders unsubscribed; 16 of them were on the list (7 still marked as
 receiving the newsletter) and 29 were not. 5 replies do not contain clear unsubscribe wording (still treated as unsubscribe, listed for review). 874 contacts are customers.
 
+**Bank matching (4c)**: of the 1450 imported incoming payments, against 237 open invoices: 104 matched (21 by reference, 83 by amount + name), 72 uncertain, 1274 unmatched.
+
 ## AI use
 
 An AI coding assistant (Claude Code) helps write code and documentation in this project. I give the requirements, review the code,
@@ -335,6 +357,6 @@ run the tests and decide what to keep. The assistant is told never to read the p
 
 - The first commit contains raw data in git history (see Step 0).
 - Monthly invoices cannot be VAT-checked (customers without country).
-- Next: Step 4c, bank upload and matching.
+- Next: Step 4d, staff dashboard.
 
 

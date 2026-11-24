@@ -15,18 +15,23 @@ INVOICE_NR_RE = re.compile(r"\b(?:20\d{2}-\d{4}|M\d{2}-\d{2}-\d{3})\b", re.I)
 EXPECTED = ["Rekeningnummer", "Datum", "Bedrag", "Munt", "Naam tegenpartij", "Rekening tegenpartij", "Vrije mededeling", "Saldo"]
 
 
+def iter_bank_rows(fh):
+    """Yield (line_number, 8 columns) from an open text file with the KBC export. Raises ValueError on a wrong header."""
+    reader = csv.reader(fh, delimiter=";")
+    header = next(reader, None)
+    if header is None or [h.strip().lstrip("﻿") for h in header] != EXPECTED:
+        raise ValueError("unexpected bank export header")
+    for i, row in enumerate(reader, start=2):
+        if any(c.strip() for c in row):
+            yield i, row + [""] * (8 - len(row))
+
+
 def read_lines(path):
     with open(path, encoding="utf-8-sig", newline="") as fh:
-        reader = csv.reader(fh, delimiter=";")
-        header = next(reader)
-        if [h.strip() for h in header] != EXPECTED:
-            raise ValueError("unexpected bank export header")
-        for i, row in enumerate(reader, start=2):
-            if any(c.strip() for c in row):
-                yield i, row + [""] * (8 - len(row))
+        yield from iter_bank_rows(fh)
 
 
-def line_hash(row, occurrence):
+def content_hash(row, occurrence=0):
     """Hash of the content (no balance) plus how many identical lines came before, so the import is idempotent."""
     key = "|".join([row[0], row[1], row[2], row[4], row[5], row[6]]) + f"#{occurrence}"
     return hashlib.sha256(key.encode()).hexdigest()
@@ -61,11 +66,11 @@ def run(raw_dir, run_id):
             stats["message_with_monthly_invoice_number"] += 1
         if parse_reference(message):
             stats["message_with_structured_reference"] += 1
-        base = hashlib.sha256("|".join([row[0], row[1], row[2], row[4], row[5], row[6]]).encode()).hexdigest()
+        base = content_hash(row)
         occurrence = seen_hashes[base]
         seen_hashes[base] += 1
         _, created = Payment.objects.update_or_create(
-            line_hash=line_hash(row, occurrence),
+            line_hash=content_hash(row, occurrence),
             defaults=dict(
                 booking_date=booking, amount=amount, counterparty_name=row[4].strip()[:200],
                 counterparty_account=row[5].replace(" ", "")[:64], message=message, imported_from=path.name,

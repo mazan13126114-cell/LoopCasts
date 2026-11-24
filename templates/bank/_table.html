@@ -1,0 +1,27 @@
+{% if rows %}
+<table class="table">
+  <thead><tr><th>Date</th><th>Amount</th><th>From</th><th>Message</th><th>Suggestion</th><th></th></tr></thead>
+  <tbody>
+  {% for payment, s in rows %}
+    <tr>
+      <td>{{ payment.booking_date|date:"d/m/Y" }}</td>
+      <td class="num">&euro; {{ payment.amount }}</td>
+      <td>{{ payment.counterparty_name }}</td>
+      <td>{{ payment.message|truncatechars:50 }}</td>
+      <td>
+        {% if s.invoice %}<strong>{{ s.invoice.number }}</strong> (&euro; {{ s.invoice.total }}){% endif %}
+        {% if s.wrong_amount %}<span class="badge warn">price without VAT</span>{% endif %}
+        <div class="muted">{{ s.reason }}</div>
+      </td>
+      <td>
+        <form method="post" action="{% url 'bank_confirm' batch %}">{% csrf_token %}
+          <input type="hidden" name="payment_id" value="{{ payment.pk }}">
+          <input type="text" name="invoice_number" value="{% if s.invoice %}{{ s.invoice.number }}{% endif %}" placeholder="invoice no." size="12" aria-label="Invoice number">
+          <button type="submit">Confirm</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">None.</p>{% endif %}
