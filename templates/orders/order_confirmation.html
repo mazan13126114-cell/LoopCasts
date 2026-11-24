@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Order received - LoopCasts{% endblock %}
+{% block content %}
+<h1>Thank you, your order is received</h1>
+<p>We have saved your order as <strong>pending</strong>. You will receive an invoice with the payment details by e-mail.
+Your access starts when the payment has arrived.</p>
+
+<table class="table summary">
+  <tr><th>Product</th><td>{{ order.product.name }}{% if order.course %} - {{ order.course.title }}{% endif %}</td></tr>
+  {% if order.discount_code %}<tr><th>Discount code</th><td>{{ order.discount_code }}</td></tr>{% endif %}
+  <tr><th>Price excl. VAT</th><td class="num">&euro; {{ order.price_excl }}</td></tr>
+  <tr><th>VAT ({{ order.vat_rate }}%)</th><td class="num">&euro; {{ order.vat_amount }}</td></tr>
+  <tr class="total"><th>Total to pay</th><td class="num">&euro; {{ order.total }}</td></tr>
+</table>
+
+{% if order.reverse_charge %}
+<p class="note">VAT reverse charged: as an EU company with a VAT number you report the VAT yourself.</p>
+{% endif %}
+<p><a href="{% url 'order_form' %}">Place another order</a></p>
+{% endblock %}

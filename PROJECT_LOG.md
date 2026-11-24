@@ -232,7 +232,7 @@ flowchart LR
 - **Demo**: `python manage.py import_newsletter --dry-run`; /admin/marketing/newslettercontact/ filter consent "unsubscribed" + "on send list".
 
 ### Step 3g - `import_all` and the cleaning report (`cleaning_report`)
-- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **Date / commit**: 2026-11-24 / 73cda03
 - **What I did and why**: Added `import_all`, which runs all six imports in the right order (courses, orders, invoices, bank, users, newsletter),
   and `cleaning_report`, which writes `data/reports/cleaning_report.md`: expected numbers from the brief next to the numbers found, the duplicate and
   missing invoice numbers, the conflicted-copy comparison and all issues grouped by file, severity and problem. Why: the teacher (and the company)
@@ -247,6 +247,28 @@ flowchart LR
   for every file, and lists what a human still has to fix."
 - **Likely teacher questions**: (1) How do you know the imports are correct? The report compares 23 counts with the brief; 22 match exactly, 1 is approximate. (2) Is the report safe to share? It has counts only. (3) What is left manual? Duplicate and missing invoice numbers, VAT mismatches, ambiguous courses, invalid emails.
 - **Demo**: `python manage.py import_all --dry-run`, `python manage.py import_all`, `python manage.py cleaning_report`, open `data/reports/cleaning_report.md`.
+
+### Step 4a - Public order form (/order)
+- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **What I did and why**: Built the page where a customer orders: name, email, product, private/company, company name, address, country,
+  VAT number, discount code. It validates on the server, calculates VAT with the Step 2 rules, saves a *pending* Order and shows a confirmation page
+  with the total. Why: today orders arrive as free-text e-mails (the orders inbox) and are retyped into Excel, which is where the typos come from.
+- **Files**: `apps/orders/forms.py`, `services.py`, `views.py`, `urls.py`; `apps/billing/vat_number.py` (format check + VIES placeholder);
+  `templates/base.html`, `templates/orders/*.html`; `static/css/style.css`; tests in `apps/orders/tests.py`.
+- **How it works**: the form checks the fields (a single course needs a course, a company needs a name, a discount code must exist, an EU VAT number must have the right
+  format for its country). The VAT is calculated on the server only, never trusted from the browser. An EU company outside Belgium with a valid-looking VAT number pays 0% (reverse charge);
+  a Belgian private person pays 21%; outside the EU 0%. The confirmation page is tied to the visitor's session, so nobody can browse other people's orders by changing a number in the URL.
+  An existing customer's details are never overwritten by the public form (only blanks are filled).
+- **Decisions and alternatives**: A VAT number is only checked for its *format*; the real EU VIES lookup is a clearly marked placeholder (`vies_check`) because it needs a
+  network call and the service is often down. The order stays "pending" until a person has invoiced and the payment arrived. The BLACKFRIDAY code = 30% is an
+  assumption taken from the order remarks ("BF -30%"); the company should confirm it.
+- **Problems met**: none.
+- **How to say this to the teacher**: "The order form replaces e-mail orders. All price and VAT logic runs on the server with the tested rules, and the order is saved as pending.
+  The VAT number is only format-checked; a real VIES check is marked as a placeholder."
+- **Likely teacher questions**: (1) Why is the VAT not calculated in the browser? A customer could change it; the server must decide. (2) What is VIES? The EU service that confirms a VAT number exists.
+  (3) Why use a session for the confirmation? Order numbers are guessable and the page shows personal details.
+- **Demo**: `python manage.py runserver`, open http://127.0.0.1:8000/order/ and order (a) Belgian private yearly: total 180.29, (b) company in NL with VAT number NL123456789B01: total 149.00,
+  reverse charge, (c) country United States: total 149.00. Then see the pending orders in /admin/orders/order/.
 
 ## Data cleaning findings
 
@@ -289,6 +311,6 @@ run the tests and decide what to keep. The assistant is told never to read the p
 
 - The first commit contains raw data in git history (see Step 0).
 - Monthly invoices cannot be VAT-checked (customers without country).
-- Next: Step 4a, public order form.
+- Next: Step 4b, admin actions on orders.
 
 

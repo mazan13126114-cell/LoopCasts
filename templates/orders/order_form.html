@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Order - LoopCasts{% endblock %}
+{% block content %}
+<h1>Order a LoopCasts product</h1>
+<p class="muted">Prices are excluding VAT. VAT is added automatically based on your country and customer type.</p>
+
+<form method="post" class="form" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="errorbox">{{ form.non_field_errors }}</div>{% endif %}
+
+  {% for field in form %}
+    {% if field.name == "course" %}<div id="course-row" class="field">
+    {% elif field.name == "company" or field.name == "vat_number" %}<div class="field company-only">
+    {% else %}<div class="field">{% endif %}
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% for error in field.errors %}<div class="error">{{ error }}</div>{% endfor %}
+      {% if field.name == "vat_number" %}<div class="hint">Only for companies. EU companies outside Belgium with a valid VAT number pay no VAT (reverse charge).</div>{% endif %}
+      {% if field.name == "product" %}<div class="hint">Monthly 15, yearly 149, team licence (5 seats) 599, single course 39 - excl. VAT.</div>{% endif %}
+    </div>
+  {% endfor %}
+
+  <button type="submit" class="button">Place order</button>
+</form>
+{% endblock %}

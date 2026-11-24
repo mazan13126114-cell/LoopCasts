@@ -1,0 +1,44 @@
+:root {
+  --ink: #1f2933; --muted: #6b7785; --line: #dde3ea; --brand: #2b59c3; --brand-dark: #1e3f8f;
+  --bg: #f6f8fb; --ok: #1d7a46; --warn: #b26a00; --bad: #b3261e; --card: #ffffff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+.site-header { display: flex; justify-content: space-between; align-items: center; padding: .8rem 1.5rem; background: var(--card); border-bottom: 1px solid var(--line); }
+.site-header a { color: var(--ink); text-decoration: none; margin-left: 1rem; }
+.brand { font-weight: 700; color: var(--brand) !important; margin-left: 0 !important; }
+.container { max-width: 56rem; margin: 1.5rem auto; padding: 0 1rem; }
+.site-footer { text-align: center; color: var(--muted); padding: 2rem 1rem; font-size: .9rem; }
+h1 { font-size: 1.6rem; margin-top: 0; }
+.muted, .hint { color: var(--muted); font-size: .9rem; }
+.form, .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1.25rem; }
+.field { margin-bottom: 1rem; }
+.field label { display: block; font-weight: 600; margin-bottom: .25rem; }
+input[type=text], input[type=email], input[type=password], input[type=file], select, textarea { width: 100%; padding: .5rem; border: 1px solid #b8c2cc; border-radius: 6px; font: inherit; background: #fff; }
+.field ul { list-style: none; padding: 0; margin: 0; display: flex; gap: 1.5rem; }
+.button, button { background: var(--brand); color: #fff; border: 0; border-radius: 6px; padding: .55rem 1.1rem; font: inherit; cursor: pointer; text-decoration: none; display: inline-block; }
+.button:hover, button:hover { background: var(--brand-dark); }
+.button.secondary { background: #fff; color: var(--brand); border: 1px solid var(--brand); }
+.error { color: var(--bad); font-size: .9rem; }
+.errorbox { background: #fdecea; border: 1px solid #f5c2be; padding: .6rem .9rem; border-radius: 6px; margin-bottom: 1rem; color: var(--bad); }
+.messages { list-style: none; padding: 0; }
+.messages li { padding: .6rem .9rem; border-radius: 6px; margin-bottom: .5rem; background: #e8f1ff; border: 1px solid #c3d6f7; }
+.messages li.success { background: #e6f4ec; border-color: #b9dfc8; }
+.messages li.error, .messages li.warning { background: #fff3e0; border-color: #f3d6a4; }
+.note { background: #e8f1ff; border: 1px solid #c3d6f7; padding: .6rem .9rem; border-radius: 6px; }
+.table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); }
+.table th, .table td { padding: .5rem .75rem; text-align: left; border-bottom: 1px solid var(--line); }
+.table thead th { background: #eef2f7; }
+.table .num, .num { text-align: right; font-variant-numeric: tabular-nums; }
+.summary th { width: 40%; }
+.summary .total th, .summary .total td { font-weight: 700; font-size: 1.1rem; }
+.badge { display: inline-block; padding: .1rem .5rem; border-radius: 999px; font-size: .8rem; background: #eef2f7; }
+.badge.ok { background: #e6f4ec; color: var(--ok); }
+.badge.warn { background: #fff3e0; color: var(--warn); }
+.badge.bad { background: #fdecea; color: var(--bad); }
+tr.highlight td { background: #fff3e0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }
+.stat .value { font-size: 1.8rem; font-weight: 700; }
+.stat.warn { border-color: #f3d6a4; background: #fffaf0; }
+.stat.bad { border-color: #f5c2be; background: #fff6f5; }

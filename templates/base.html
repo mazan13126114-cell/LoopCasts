@@ -1,0 +1,25 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}LoopCasts{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/">LoopCasts</a>
+    <nav>
+      <a href="{% url 'order_form' %}">Order</a>
+      {% if user.is_staff %}<a href="/admin/">Admin</a>{% endif %}
+    </nav>
+  </header>
+  <main class="container">
+    {% if messages %}
+      <ul class="messages">{% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">LoopCasts - video courses for people who automate things.</footer>
+</body>
+</html>
