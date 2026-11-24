@@ -1,3 +1,11 @@
 from django.contrib import admin
 
-# Register your models here.
+from .models import ImportIssue
+
+
+@admin.register(ImportIssue)
+class ImportIssueAdmin(admin.ModelAdmin):
+    list_display = ("run_id", "source_file", "row_ref", "field", "problem", "severity", "resolved", "created_at")
+    list_filter = ("severity", "resolved", "source_file", "run_id")
+    search_fields = ("source_file", "field", "problem", "raw_value")
+    date_hierarchy = "created_at"

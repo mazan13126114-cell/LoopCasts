@@ -1,3 +1,62 @@
 from django.db import models
 
-# Create your models here.
+
+class Invoice(models.Model):
+    STATUS_CHOICES = [
+        ("open", "Open"),
+        ("paid", "Paid"),
+        ("paid_wrong_amount", "Paid (wrong amount)"),
+        ("cancelled", "Cancelled"),
+    ]
+
+    # Not unique in the database on purpose: the old register has duplicate numbers (reported as ImportIssue).
+    # New invoices get numbers from billing.numbering (step 2), which never produces duplicates.
+    number = models.CharField(max_length=20, db_index=True)
+    order = models.ForeignKey("orders.Order", null=True, blank=True, on_delete=models.SET_NULL, related_name="invoices")
+    customer = models.ForeignKey("customers.Customer", null=True, blank=True, on_delete=models.SET_NULL, related_name="invoices")
+    customer_name_snapshot = models.CharField(max_length=200, blank=True)
+    issue_date = models.DateField()
+    amount_excl = models.DecimalField(max_digits=10, decimal_places=2)
+    vat = models.DecimalField(max_digits=10, decimal_places=2)
+    total = models.DecimalField(max_digits=10, decimal_places=2)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="open")
+    paid_date = models.DateField(null=True, blank=True)
+    pdf = models.FileField(upload_to="invoices/", blank=True)
+    legacy_colour = models.CharField(max_length=8, blank=True, help_text="Fill colour in the old Excel register (ARGB).")
+    legacy_sheet = models.CharField(max_length=20, blank=True)
+
+    class Meta:
+        ordering = ["-issue_date", "-number"]
+
+    def __str__(self):
+        return self.number
+
+
+class InvoiceCounter(models.Model):
+    """One row per year. Locked with select_for_update() when a new invoice number is handed out."""
+
+    year = models.PositiveIntegerField(unique=True)
+    last_number = models.PositiveIntegerField(default=0)
+
+    def __str__(self):
+        return f"{self.year}: {self.last_number}"
+
+
+class Payment(models.Model):
+    METHOD_CHOICES = [("reference", "Reference"), ("amount_name", "Amount and name"), ("manual", "Manual")]
+
+    booking_date = models.DateField()
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    counterparty_name = models.CharField(max_length=200, blank=True)
+    counterparty_account = models.CharField(max_length=64, blank=True)
+    message = models.TextField(blank=True)
+    matched_invoice = models.ForeignKey(Invoice, null=True, blank=True, on_delete=models.SET_NULL, related_name="payments")
+    match_method = models.CharField(max_length=20, choices=METHOD_CHOICES, blank=True)
+    imported_from = models.CharField(max_length=200, blank=True)
+    line_hash = models.CharField(max_length=64, unique=True, null=True, blank=True, help_text="Hash of the source line, for idempotent imports.")
+
+    class Meta:
+        ordering = ["-booking_date", "-id"]
+
+    def __str__(self):
+        return f"{self.booking_date} {self.amount}"

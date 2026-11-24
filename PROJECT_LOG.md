@@ -1,4 +1,4 @@
-# LoopCasts Admin - Project Log
+﻿# LoopCasts Admin - Project Log
 
 (Written in simple English for my teacher.)
 
@@ -39,7 +39,7 @@ flowchart LR
 ## Step log
 
 ### Step 0 - Project skeleton
-- **Date / commit**: 2026-11-24 / (hash added after commit)
+- **Date / commit**: 2026-11-24 / a2dda06
 - **What I did and why**: Created the Django project and eight apps (core, customers, orders, billing, accounts, courses, marketing,
   imports), settings read from environment variables, `.gitignore`, README and this log. Why: every later step (models, imports, pages)
   needs a clean base, and the company's customer data must never end up in git.
@@ -61,6 +61,27 @@ flowchart LR
   (3) Why was private data in git? It was my mistake in the first commit; I explain the fix and the limit (history is not rewritten).
 - **Demo**: `python manage.py check`, `pytest`, `python manage.py runserver`, open http://127.0.0.1:8000/admin/.
 
+### Step 1 - Data model
+- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **What I did and why**: Created the 11 database models (Customer, Product, Order, Invoice, Payment, Account, Course, Video,
+  NewsletterContact, ImportIssue, plus a small InvoiceCounter helper) and registered them in the admin with search, filters and date
+  hierarchy. The four products are seeded by a migration (15, 149, 599, 39 euro excl. VAT; team = 5 seats). Why: the company keeps this
+  information in separate Excel files, the website database and e-mails; one database lets us link them.
+- **Files**: `apps/*/models.py` (the tables), `apps/*/admin.py` (admin screens), `apps/*/migrations/` (table creation, product seed),
+  `apps/orders/tests.py` (seed, lowercase email, unique reference).
+- **How it works**: each model is one table. Money uses Decimal fields (never float). Emails are lowercased on save. Orders get an optional
+  `legacy_reference` that is unique when filled, so a re-run of an import cannot create the same order twice.
+- **Decisions and alternatives**: (1) `Product` and `Order` live in the `orders` app. (2) The brief says invoice number is unique, but the
+  old register has duplicate numbers (2026-0029 and 2026-0071), and the dashboard must show duplicates. So the database does not force
+  uniqueness on `Invoice.number`; new numbers come from a locked counter (Step 2) and cannot duplicate, and old duplicates are reported
+  as import issues. (3) I added a nullable `Invoice.customer` link and an `InvoiceCounter` table (one row per year) beyond the brief.
+- **Problems met**: none.
+- **How to say this to the teacher**: "I turned the Excel sheets into database tables with proper types and constraints. Money is
+  Decimal so there are no rounding surprises. I kept invoice numbers non-unique in the database only so that the old duplicate
+  numbers can be imported and reported instead of lost."
+- **Likely teacher questions**: (1) Why Decimal? Floats cannot store 0.1 exactly, which is wrong for money. (2) Why a seed migration?
+  The prices are part of the database setup, so every fresh install has them. (3) Why does an order have `legacy_reference`? To make imports idempotent.
+- **Demo**: `python manage.py migrate`, `python manage.py createsuperuser`, `runserver`, open /admin/ and look at Products.
 ## Data cleaning findings
 
 (Counts only. Filled in from Step 3.)
@@ -76,4 +97,5 @@ run the tests and decide what to keep. The assistant is told never to read the p
 ## Known limits and next steps
 
 - The first commit contains raw data in git history (see Step 0).
-- Next: Step 1, the data model.
+- Next: Step 2, business rules (VAT, invoice numbers, payment reference).
+
