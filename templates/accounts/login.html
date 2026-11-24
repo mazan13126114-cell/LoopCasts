@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Log in - LoopCasts{% endblock %}
+{% block content %}
+<h1>Log in</h1>
+{% if request.GET.password_set %}<div class="note">Your password is saved. You can log in now.</div>{% endif %}
+<form method="post" class="form" novalidate>
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <div class="field"><label for="{{ form.username.id_for_label }}">E-mail</label>{{ form.username }}</div>
+  <div class="field"><label for="{{ form.password.id_for_label }}">Password</label>{{ form.password }}</div>
+  <input type="hidden" name="next" value="{{ next }}">
+  <button type="submit">Log in</button>
+</form>
+<p class="muted">First time? Use the link in your welcome e-mail to set a password.</p>
+{% endblock %}

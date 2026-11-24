@@ -111,3 +111,19 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Company details printed on invoices (placeholders: set real values in .env, never commit them).
+COMPANY_NAME = os.environ.get("COMPANY_NAME", "LoopCasts")
+COMPANY_ADDRESS = os.environ.get("COMPANY_ADDRESS", "Example street 1, 9000 Gent, Belgium")
+COMPANY_VAT = os.environ.get("COMPANY_VAT", "BE0000.000.000")
+COMPANY_IBAN = os.environ.get("COMPANY_IBAN", "BE00 0000 0000 0000")
+
+# E-mail: the console backend prints messages (including set-password links) in the terminal.
+EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "no-reply@loopcasts.example")
+SITE_URL = os.environ.get("SITE_URL", "http://127.0.0.1:8000")
+
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 24 * 7  # set-password links work for 7 days
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "customer_home"
+LOGOUT_REDIRECT_URL = "login"

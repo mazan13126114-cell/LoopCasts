@@ -1,4 +1,6 @@
-from django.contrib import admin
+from django.contrib import admin, messages
+
+from apps.billing.services import InvoiceError, create_invoice, mark_invoice_paid
 
 from .models import Order, Product
 
@@ -13,6 +15,38 @@ class ProductAdmin(admin.ModelAdmin):
 class OrderAdmin(admin.ModelAdmin):
     list_display = ("id", "order_date", "customer", "product", "country", "price_excl", "vat_amount", "total", "reverse_charge", "status", "source")
     list_filter = ("status", "source", "product", "country", "reverse_charge")
-    search_fields = ("customer__email", "customer__name", "customer__company", "legacy_reference", "remark")
+    search_fields = ("customer__email", "customer__name", "customer__company", "legacy_reference", "invoice_nr", "remark")
     date_hierarchy = "order_date"
     raw_id_fields = ("customer", "course")
+    actions = ["action_create_invoice", "action_mark_paid"]
+
+    @admin.action(description="Create invoice (next number, PDF with payment reference)")
+    def action_create_invoice(self, request, queryset):
+        done = 0
+        for order in queryset:
+            try:
+                invoice = create_invoice(order)
+            except InvoiceError as exc:
+                self.message_user(request, f"Order {order.pk}: {exc}", messages.WARNING)
+            else:
+                done += 1
+                self.message_user(request, f"Order {order.pk}: invoice {invoice.number} created.", messages.SUCCESS)
+        if done:
+            self.message_user(request, f"{done} invoice(s) created.", messages.SUCCESS)
+
+    @admin.action(description="Mark as paid (activates the account and sends the set-password link)")
+    def action_mark_paid(self, request, queryset):
+        done = 0
+        for order in queryset:
+            invoice = order.invoices.filter(status="open").order_by("-issue_date").first()
+            if invoice is None:
+                self.message_user(request, f"Order {order.pk}: no open invoice. Create the invoice first.", messages.WARNING)
+                continue
+            try:
+                mark_invoice_paid(invoice)
+            except InvoiceError as exc:
+                self.message_user(request, f"Order {order.pk}: {exc}", messages.WARNING)
+            else:
+                done += 1
+        if done:
+            self.message_user(request, f"{done} order(s) marked as paid and account(s) activated.", messages.SUCCESS)

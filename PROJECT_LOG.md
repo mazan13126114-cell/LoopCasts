@@ -249,7 +249,7 @@ flowchart LR
 - **Demo**: `python manage.py import_all --dry-run`, `python manage.py import_all`, `python manage.py cleaning_report`, open `data/reports/cleaning_report.md`.
 
 ### Step 4a - Public order form (/order)
-- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **Date / commit**: 2026-11-24 / dafb5b1
 - **What I did and why**: Built the page where a customer orders: name, email, product, private/company, company name, address, country,
   VAT number, discount code. It validates on the server, calculates VAT with the Step 2 rules, saves a *pending* Order and shows a confirmation page
   with the total. Why: today orders arrive as free-text e-mails (the orders inbox) and are retyped into Excel, which is where the typos come from.
@@ -269,6 +269,30 @@ flowchart LR
   (3) Why use a session for the confirmation? Order numbers are guessable and the page shows personal details.
 - **Demo**: `python manage.py runserver`, open http://127.0.0.1:8000/order/ and order (a) Belgian private yearly: total 180.29, (b) company in NL with VAT number NL123456789B01: total 149.00,
   reverse charge, (c) country United States: total 149.00. Then see the pending orders in /admin/orders/order/.
+
+### Step 4b - Admin actions: "Create invoice" and "Mark as paid"
+- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **What I did and why**: In the order list of the admin, staff can select orders and run two actions. "Create invoice" gives the order the next invoice number, builds a PDF
+  that shows the Belgian payment reference and sets the order to *invoiced*. "Mark as paid" sets invoice and order to *paid*, activates (or extends) the customer's Account with
+  start and end dates, creates the login user if needed and prints a one-time "set your password" link in the console (stand-in for an e-mail). Why: this is exactly the
+  manual work of Marieke today (Word template, copy invoice number, colour the cell, ask the website admin to switch an account on).
+- **Files**: `apps/billing/services.py` (create_invoice, mark_invoice_paid), `apps/billing/pdf.py` (reportlab PDF), `apps/accounts/services.py` (activate_account, set-password link),
+  `apps/accounts/urls.py` + `templates/accounts/*` (login and set-password pages), `apps/orders/admin.py` (the two actions), settings for company details and e-mail,
+  tests in `apps/billing/test_workflow.py`.
+- **How it works**: invoice numbers come from the locked counter of Step 2 inside the same database transaction as the invoice, so a failure never burns or duplicates a number.
+  The payment reference is built from the invoice number (2026-0001 becomes +++002/0260/00196+++). A paid order creates an Account: monthly = +1 month, yearly and team = +1 year,
+  single course = no end date (assumption: lifetime access to that course). Paying again while an account is still active extends it from its end date (renewal), so paid time is not lost.
+  The set-password link uses Django's token: it works once and stops working as soon as the password is set (or after 7 days). A payment equal to the price without VAT
+  becomes the status "paid_wrong_amount" (used by the bank upload in 4c).
+- **Decisions and alternatives**: ReportLab (pure Python) instead of WeasyPrint, which needs system libraries on Windows. The e-mail is the console backend, so no real mail is ever sent
+  from a demo. "Mark as paid" refuses orders without an open invoice, so every payment belongs to a numbered invoice.
+- **Problems met**: none.
+- **How to say this to the teacher**: "Two buttons in the admin replace the Word/Excel routine. The invoice number is safe against double clicks, the PDF has the structured payment reference,
+  and a customer gets access only after payment, with a password link that works once."
+- **Likely teacher questions**: (1) Why a transaction? If saving fails after taking a number, the number must be given back. (2) Why a token link instead of sending a password?
+  Passwords must never be sent or stored in plain text. (3) What if someone is marked paid twice? The second time is refused.
+- **Demo**: run the app, log in at /admin/, open Orders, tick a pending order, choose "Create invoice", then "Mark as paid"; look at the invoice PDF under Invoices and at the printed link in the terminal.
+  (Use fake data for demos: the console prints the recipient address.)
 
 ## Data cleaning findings
 
@@ -311,6 +335,6 @@ run the tests and decide what to keep. The assistant is told never to read the p
 
 - The first commit contains raw data in git history (see Step 0).
 - Monthly invoices cannot be VAT-checked (customers without country).
-- Next: Step 4b, admin actions on orders.
+- Next: Step 4c, bank upload and matching.
 
 
