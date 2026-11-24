@@ -104,7 +104,7 @@ flowchart LR
   business customer reports the VAT in their own country. (3) How do you prove no duplicates? A test starts two threads at once.
 - **Demo**: `pytest apps/billing -v`; in `python manage.py shell` run `from apps.billing.vat import calculate_vat; from decimal import Decimal; calculate_vat(Decimal("149.00"), "BE")`.
 ### Step 3a - Import orders (`import_orders`)
-- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **Date / commit**: 2026-11-24 / 24fa25e
 - **What I did and why**: Wrote a command that reads the two order spreadsheets (2025: 707 rows, 2026: 300 rows), cleans every
   field, creates Customers and Orders, recalculates VAT with the Step 2 rules and writes every problem it cannot fix into the
   ImportIssue table. Why: the orders are the heart of the business (renewals, invoices, bank matching) but the files have mixed date
@@ -130,6 +130,29 @@ flowchart LR
 - **Demo**: `python manage.py import_orders --dry-run`, then `python manage.py import_orders` twice and compare the counts, then open
   /admin/imports/importissue/ and filter on severity.
 
+### Step 3b - Import invoices (`import_invoices`)
+- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **What I did and why**: Imported the invoice register: sheet "2026" (282 invoices) and sheet "monthly" (1272 small monthly invoices).
+  The payment status is not a column but the colour of the first cell, so the command reads the cell fill. Why: the company decides
+  "paid / paid with wrong amount / still open" by colour only; in a database this must become a real status that can be queried.
+- **Files**: `apps/imports/importers/invoices.py`, `apps/imports/management/commands/import_invoices.py`, tests in `apps/imports/tests.py`,
+  new Invoice fields `legacy_reference` (sheet:row, for idempotency) and `remark`.
+- **How it works**: green (00 92D050) = paid, orange (00 FFC000) = paid but wrong amount, no fill = open; any other colour is logged.
+  Decimal commas ("180,29") become Decimals. Each invoice is linked to the order with the same invoice number (when exactly one exists).
+  The command checks amount + VAT = total, compares the VAT with the rules and lists duplicate and missing invoice numbers.
+  Paid invoices set the linked order to "paid".
+- **Decisions and alternatives**: Duplicate numbers are imported (both rows) and reported, because deleting one would lose real data and
+  only the accountant can decide which one is right. Monthly invoices have no order row, so they link to the customer by email only.
+- **Problems met**: the sheets have no email column in "2026", so the customer comes from the linked order. The VAT of monthly invoices
+  cannot be checked because those customers have no known country (reported as "not checkable").
+- **How to say this to the teacher**: "The status of every invoice was hidden in a cell colour. I read the colour with openpyxl and store it
+  as a status. The import also finds duplicate and missing invoice numbers, which matters for the tax authority."
+- **Likely teacher questions**: (1) Why not just ask for a status column? Because the data already exists in colour, and we must not change
+  the raw files. (2) What happens with the duplicate numbers? Both are kept and flagged as errors for a human. (3) How do you link invoices and orders?
+  By invoice number; if two orders share a number it is not linked and a warning is written.
+- **Demo**: `python manage.py import_invoices --dry-run` and look at "duplicate_invoice_numbers" and "missing_invoice_numbers", then
+  /admin/billing/invoice/ with the status filter.
+
 ## Data cleaning findings
 
 (Counts only.)
@@ -139,6 +162,11 @@ day-first; 7 emails with typos repaired; 66 companies without VAT number (kept, 
 number (10 blank, 10 "waiting"); countries written in many forms mapped to ISO codes (0 unknown); prices as text ("EUR 149", decimal comma) converted to Decimal.
 Conflicted copy of orders 2026 (not imported): 123 rows vs 300 in the real file, 98 identical, 25 only in the copy.
 Left for humans: single-course orders whose course must be matched (after Step 3e) and companies without VAT number.
+
+**Invoices (3b)**: 1554 invoices (282 in sheet 2026, 1272 monthly). Status by colour in sheet 2026: 206 paid (green), 6 paid with wrong amount
+(orange), 70 open. Monthly: 1105 paid, 167 open. 279 of 282 invoices linked to an order, 2 ambiguous (the duplicated numbers), 1 without order.
+Duplicate invoice numbers: 2 (2026-0029, 2026-0071). Missing numbers: 3 (2026-0023, 2026-0088, 2026-0241). 8 invoices whose VAT differs
+from the rules, 3 whose amount + VAT is not the total. Left for humans: duplicates, gaps, the VAT mismatches.
 
 ## AI use
 
@@ -151,6 +179,7 @@ run the tests and decide what to keep. The assistant is told never to read the p
 ## Known limits and next steps
 
 - The first commit contains raw data in git history (see Step 0).
-- Next: Step 3b, import invoices.
+- Monthly invoices cannot be VAT-checked (customers without country).
+- Next: Step 3c, import bank payments.
 
 

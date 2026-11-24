@@ -1,0 +1,152 @@
+"""Import of the invoice register 'Facturen 2026.xlsx' (3b).
+
+Payment status is the FILL COLOUR of the first cell of each row:
+green 00 92D050 = paid, orange 00 FFC000 = paid but wrong amount, no fill = open.
+"""
+from collections import Counter
+from decimal import Decimal
+from pathlib import Path
+
+import openpyxl
+
+from apps.billing.models import Invoice
+from apps.billing.numbering import find_gaps_and_duplicates
+from apps.billing.vat import calculate_vat, round_money
+from apps.customers.models import Customer
+from apps.orders.models import Order
+
+from ..common import IssueLog, clean_email, parse_date, parse_decimal
+
+SOURCE = "ADMIN (new)/Facturen 2026.xlsx"
+GREEN, ORANGE = "0092D050", "00FFC000"
+
+
+def status_from_fill(cell):
+    fill = cell.fill
+    if fill is None or fill.fill_type != "solid":
+        return "open", ""
+    rgb = fill.fgColor.rgb if fill.fgColor.type == "rgb" else f"theme{fill.fgColor.theme}"
+    if rgb == GREEN:
+        return "paid", rgb
+    if rgb == ORANGE:
+        return "paid_wrong_amount", rgb
+    return "open", rgb  # unknown colour: caller logs it
+
+
+def money(value):
+    d = parse_decimal(value)
+    return None if d is None else round_money(d)
+
+
+def expected_vat(amount, customer, order):
+    """VAT that the rules give for this invoice, or None if the customer's country is unknown."""
+    if order is not None:
+        country, vat_nr, company = order.country, order.customer.vat_number, bool(order.customer.company)
+    elif customer is not None:
+        country, vat_nr, company = customer.country, customer.vat_number, bool(customer.company)
+    else:
+        return None
+    if not country:
+        return None
+    return calculate_vat(amount, country, vat_nr, is_company=company)
+
+
+def import_sheet(ws, sheet_name, run_id, log, stats):
+    seen = Counter()
+    numbers = []
+    orders_by_nr = {}
+    for o in Order.objects.exclude(invoice_nr="").select_related("customer"):
+        orders_by_nr.setdefault(o.invoice_nr, []).append(o)
+
+    is_monthly = sheet_name == "monthly"
+    for rownum, row in enumerate(ws.iter_rows(min_row=2), start=2):
+        values = [c.value for c in row]
+        if not any(v not in (None, "") for v in values):
+            continue
+        seen["rows"] += 1
+        number = str(values[0] or "").strip()
+        issue_date = parse_date(values[1], 2026)
+        if not number or issue_date is None:
+            log.add(rownum, "invoice_nr/date", f"{values[0]} | {values[1]}", "invoice number or date missing/not understood; row skipped", "error")
+            seen["skipped"] += 1
+            continue
+        if is_monthly:
+            name, email, excl, vat, total = values[2], clean_email(values[3]), money(values[4]), money(values[5]), money(values[6])
+            remark = ""
+        else:
+            name, email, excl, vat, total, remark = values[2], "", money(values[3]), money(values[4]), money(values[5]), values[6]
+        if None in (excl, vat, total):
+            log.add(rownum, "amounts", f"{values[3:6]}", "amount not understood; row skipped", "error")
+            seen["skipped"] += 1
+            continue
+        numbers.append(number)
+
+        status, colour = status_from_fill(row[0])
+        if colour and colour not in (GREEN, ORANGE):
+            log.add(rownum, "fill colour", colour, "unknown fill colour; treated as open", "warning")
+            seen["unknown_colour"] += 1
+        seen[f"status_{status}"] += 1
+
+        customer, order = None, None
+        if email:
+            customer, _ = Customer.objects.get_or_create(email=email, defaults={"name": str(name or "")[:200]})
+        if not is_monthly:
+            candidates = orders_by_nr.get(number, [])
+            if len(candidates) == 1:
+                order = candidates[0]
+                customer = order.customer
+                seen["linked_to_order"] += 1
+            elif not candidates:
+                seen["no_order_found"] += 1
+                log.add(rownum, "invoice_nr", number, "no order with this invoice number", "warning")
+            else:
+                seen["ambiguous_order"] += 1
+                log.add(rownum, "invoice_nr", number, "several orders have this invoice number; not linked", "warning")
+
+        if vat + excl != total:
+            seen["total_not_sum"] += 1
+            log.add(rownum, "total", f"{excl}+{vat}!={total}", "amount + VAT is not equal to total in the register", "warning")
+        exp = expected_vat(excl, customer, order)
+        if exp is None:
+            seen["vat_not_checkable"] += 1
+        elif exp.vat_amount != vat:
+            seen["vat_mismatch"] += 1
+            log.add(rownum, "vat", f"register {vat}, rules {exp.vat_amount}", "VAT in the register differs from the VAT rules", "warning")
+
+        if remark:
+            seen["with_remark"] += 1
+        _, created = Invoice.objects.update_or_create(
+            legacy_reference=f"{sheet_name}:{rownum}",
+            defaults=dict(
+                number=number, order=order, customer=customer, customer_name_snapshot=str(name or "")[:200],
+                issue_date=issue_date, amount_excl=excl, vat=vat, total=total, status=status,
+                legacy_colour=colour, legacy_sheet=sheet_name, remark=str(remark or ""),
+            ),
+        )
+        seen["created" if created else "updated"] += 1
+        if status in ("paid", "paid_wrong_amount") and order is not None and order.status != "paid":
+            order.status = "paid"
+            order.save(update_fields=["status"])
+
+    gaps, dups = find_gaps_and_duplicates(numbers) if not is_monthly else ([], [])
+    for n in dups:
+        log.add("", "invoice_nr", n, "duplicate invoice number in the register", "error")
+    for n in gaps:
+        log.add("", "invoice_nr", n, "invoice number missing (gap) in the register", "warning")
+    seen["duplicate_numbers"] = len(dups)
+    seen["gaps"] = len(gaps)
+    stats["sheets"][sheet_name] = dict(seen)
+    if not is_monthly:
+        stats["duplicate_invoice_numbers"] = dups
+        stats["missing_invoice_numbers"] = gaps
+
+
+def run(raw_dir, run_id):
+    wb = openpyxl.load_workbook(Path(raw_dir) / SOURCE, data_only=True)
+    log = IssueLog(run_id, Path(SOURCE).name)
+    stats = {"sheets": {}}
+    for name in ("2026", "monthly"):
+        import_sheet(wb[name], name, run_id, log, stats)
+    stats["issues_written"] = log.flush()
+    stats["invoices_total"] = Invoice.objects.count()
+    return stats

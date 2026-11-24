@@ -117,3 +117,51 @@ def test_dry_run_saves_nothing(tmp_path):
     raw = make_raw_dir(tmp_path)
     call_command("import_orders", raw_dir=str(raw), dry_run=True, stdout=open(tmp_path / "out.txt", "w"))
     assert Order.objects.count() == 0 and ImportIssue.objects.count() == 0
+
+
+# ------------------------------------------------------------------ 3b invoices
+
+from openpyxl.styles import PatternFill  # noqa: E402
+
+from apps.billing.models import Invoice  # noqa: E402
+
+
+def make_invoice_book(tmp_path):
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "2026"
+    ws.append(["invoice_nr", "date", "customer", "amount_excl", "vat", "total", "remark"])
+    ws.append(["2025-0001", "05/01/2026", "A", "149,00", "31,29", "180,29", None])  # green, ok
+    ws.append(["2025-0002", datetime(2026, 1, 6), "B", 149, 31.29, 180.29, None])  # orange, wrong VAT? B is NL company -> 0
+    ws.append(["2025-0004", "2026-01-08", "C", 15, 3.15, 18.15, None])  # open, gap 0003
+    ws.append(["2025-0004", "2026-01-09", "C", 15, 3.15, 18.15, None])  # duplicate number
+    for row, colour in ((2, "0092D050"), (3, "00FFC000")):
+        ws.cell(row=row, column=1).fill = PatternFill("solid", fgColor=colour)
+    mo = wb.create_sheet("monthly")
+    mo.append(["invoice_nr", "date", "customer", "email", "amount_excl", "vat", "total"])
+    mo.append(["M26-01-001", datetime(2026, 1, 31), "M", " M@Example.com", 15, 3.15, 18.15])
+    path = tmp_path / "ADMIN (new)" / "Facturen 2026.xlsx"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    wb.save(path)
+
+
+@pytest.mark.django_db
+def test_import_invoices_colours_gaps_duplicates_and_idempotency(tmp_path):
+    raw = make_raw_dir(tmp_path)
+    make_invoice_book(tmp_path)
+    out = open(tmp_path / "o.txt", "w")
+    call_command("import_orders", raw_dir=str(raw), stdout=out)
+    call_command("import_invoices", raw_dir=str(raw), stdout=out)
+    before = Invoice.objects.count()
+    call_command("import_invoices", raw_dir=str(raw), stdout=out)
+    assert Invoice.objects.count() == before == 5
+
+    statuses = dict(Invoice.objects.filter(legacy_sheet="2026").order_by("legacy_reference").values_list("legacy_reference", "status"))
+    assert statuses["2026:2"] == "paid" and statuses["2026:3"] == "paid_wrong_amount" and statuses["2026:4"] == "open"
+    inv1 = Invoice.objects.get(legacy_reference="2026:2")
+    assert inv1.total == Decimal("180.29") and inv1.order.customer.email == "a@example.com"
+    assert inv1.order.status == "paid"
+    from apps.imports.models import ImportRun
+    s = ImportRun.objects.get(command="import_invoices").stats
+    assert s["missing_invoice_numbers"] == ["2025-0003"] and s["duplicate_invoice_numbers"] == ["2025-0004"]
+    assert s["sheets"]["2026"]["vat_mismatch"] == 1  # invoice 0002 is a NL company: reverse charge, register says 31.29

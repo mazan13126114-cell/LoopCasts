@@ -24,9 +24,16 @@ class Invoice(models.Model):
     pdf = models.FileField(upload_to="invoices/", blank=True)
     legacy_colour = models.CharField(max_length=8, blank=True, help_text="Fill colour in the old Excel register (ARGB).")
     legacy_sheet = models.CharField(max_length=20, blank=True)
+    legacy_reference = models.CharField(max_length=60, blank=True, help_text="Sheet and row in the old register, for idempotent imports.")
+    remark = models.TextField(blank=True)
 
     class Meta:
         ordering = ["-issue_date", "-number"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["legacy_reference"], condition=~models.Q(legacy_reference=""), name="uniq_invoice_legacy_reference"
+            ),
+        ]
 
     def __str__(self):
         return self.number
