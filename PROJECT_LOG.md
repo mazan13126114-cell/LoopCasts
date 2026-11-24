@@ -332,7 +332,7 @@ flowchart LR
 - **Demo**: log in as staff and open /dashboard/?as_of=2026-06-30.
 
 ### Step 4e - `expire_accounts`, `renewal_list` and the customer area
-- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **Date / commit**: 2026-11-24 / 1badd66
 - **What I did and why**: Two commands, both with `--dry-run`: `expire_accounts` switches off active accounts whose end date has passed, and `renewal_list` writes the list of accounts that end in
   the next 30 days and were not renewed yet. For customers there is now a login, the set-password page (from 4b) and a page "My account" with their subscription status and invoices (PDF download).
   Why: on the real data 123 accounts are still active after their end date (free access) and 53 are about to end (a chance to ask for a renewal).
@@ -347,6 +347,24 @@ flowchart LR
 - **How to say this to the teacher**: "Expiring is automated and safe: you can first see how many accounts would change. Customers get a simple page with their status and invoices and can never see someone else's."
 - **Likely teacher questions**: (1) Why `--dry-run`? To see the effect before changing 123 accounts. (2) Why 404 instead of 403 for other people's invoices? It does not confirm that the invoice exists. (3) How would this run every night? A scheduled job calling `expire_accounts` (Render cron).
 - **Demo**: `python manage.py expire_accounts --dry-run --as-of 2026-06-30`, `python manage.py renewal_list --dry-run --as-of 2026-06-30`, then log in as a customer (set a password with the link printed in the console) and open /accounts/.
+
+### Step 4f - `demo_data` (fake data for the public demo)
+- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **What I did and why**: A command that fills an empty database with invented data that has the same volumes and the same problems as the real data: 1941 customers, 1007 orders, 1554 invoices
+  (206 paid / 6 paid with wrong amount / 70 open in the yearly series, two duplicate numbers, three gaps), 1450 bank payments, 1961 accounts (123 active past their end date, 53 expiring),
+  60 courses, 599 videos (3 public), and a newsletter list with unsubscribed people who are still being mailed. It also writes a small fake bank file to try the /bank/upload page.
+  Why: the real data may never be published, but the teacher and the public demo must see an app that behaves like the real one.
+- **Files**: `apps/core/demo.py` (the generator), `apps/core/management/commands/demo_data.py`, tests in `apps/core/tests.py`, `data/demo/` is git-ignored.
+- **How it works**: names come from short word lists, e-mails end in `example.com/.org/.net` (reserved domains that can never reach a real person), bank accounts are obviously fake (`BE00...`).
+  A fixed random seed gives the same data every time. The command refuses to run on a database that already has customers unless you add `--reset` (which deletes the app data first, never staff users).
+  `demo_data --verify` checks that every customer, contact, login and bank account is fake and exits with an error if not: this is how we prove that the public database holds only fake data.
+- **Decisions and alternatives**: Faker (a library) could invent names, but a small own word list is enough, needs no extra package and keeps the output predictable. Anonymising the real data by scrambling
+  was rejected: scrambled real data can often be linked back to people.
+- **Problems met**: first attempt had a wrong number of weights in the random country choice (caught immediately); payment messages were tuned so 61 carry an invoice number like the real file.
+- **How to say this to the teacher**: "The demo database is generated, not copied. It is built to show the same problems as the real data, and a verify command proves that it contains only fake addresses."
+- **Likely teacher questions**: (1) Why not anonymise the real data? It can be re-identified from dates, amounts and companies. (2) Why example.com? These domains are reserved by the internet standards and never deliver mail.
+  (3) How do you know the demo has the same shape? The dashboard shows the same numbers (123 overdue accounts, 3 public videos, 7 mailed unsubscribers, gaps and duplicates).
+- **Demo**: on an empty database: `python manage.py demo_data`, then open /dashboard/?as_of=2026-06-30 and upload `data/demo/kbc_demo_upload.csv` at /bank/upload/ (9 matched, 2 uncertain, 2 unmatched).
 
 ## Data cleaning findings
 
@@ -391,6 +409,6 @@ run the tests and decide what to keep. The assistant is told never to read the p
 
 - The first commit contains raw data in git history (see Step 0).
 - Monthly invoices cannot be VAT-checked (customers without country).
-- Next: Step 4f, demo_data (fake data for the public demo).
+- Next: Step 5, deployment readiness.
 
 
