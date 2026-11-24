@@ -258,3 +258,98 @@ def test_discount_amount_and_percentage_recorded_on_order(client):
     # 149 * 0.80 = 119.20; discount_amount = 149 - 119.20 = 29.80
     assert o.discount_amount == Decimal("29.80")
     assert o.price_excl == Decimal("119.20")
+
+
+# ------------------------------------------------------------------ access control
+
+from django.contrib.auth import get_user_model  # noqa: E402
+
+
+def _make_customer_user(email="cust@example.com"):
+    User = get_user_model()
+    u = User.objects.create_user(username=email, email=email, password="pw", is_staff=False)
+    return u
+
+
+STAFF_URLS = ["/dashboard/", "/bank/upload/", "/imports/fix/"]
+# "/" is a redirect to /order/; test the actual public pages instead
+PUBLIC_URLS = ["/order/", "/about/", "/health/"]
+
+
+@pytest.mark.django_db
+def test_staff_pages_redirect_anonymous(client):
+    """An anonymous client must be redirected to login for every staff page."""
+    for url in STAFF_URLS:
+        resp = client.get(url)
+        assert resp.status_code == 302, f"{url} returned {resp.status_code} for anonymous user (expected 302)"
+        assert "/login" in resp["Location"] or "/admin/login" in resp["Location"], (
+            f"{url} redirected to unexpected location: {resp['Location']}"
+        )
+
+
+@pytest.mark.django_db
+def test_staff_pages_refuse_customer_users(client):
+    """A logged-in non-staff customer must NOT see staff pages (redirected to login)."""
+    user = _make_customer_user()
+    client.force_login(user)
+    for url in STAFF_URLS:
+        resp = client.get(url)
+        assert resp.status_code == 302, f"{url} returned {resp.status_code} for customer user (expected redirect)"
+
+
+@pytest.mark.django_db
+def test_public_pages_accessible_to_anonymous(client):
+    """Public pages must load without login."""
+    for url in PUBLIC_URLS:
+        resp = client.get(url)
+        assert resp.status_code == 200, f"{url} returned {resp.status_code} for anonymous user"
+
+
+@pytest.mark.django_db
+def test_staff_nav_hidden_from_anonymous(client):
+    """The nav bar must not render staff links for an anonymous visitor."""
+    resp = client.get("/order/")
+    assert b"/dashboard/" not in resp.content
+    assert b"/bank/upload/" not in resp.content
+
+
+@pytest.mark.django_db
+def test_staff_nav_shown_to_staff(admin_client):
+    """The nav bar must render staff links for a logged-in staff user."""
+    resp = admin_client.get("/order/")
+    assert b"/dashboard/" in resp.content
+
+
+# ------------------------------------------------------------------ new web orders on dashboard
+
+@pytest.mark.django_db
+def test_web_order_appears_on_dashboard(admin_client):
+    """After placing a web order it must show up in the dashboard 'new orders' section."""
+    resp = post_order(admin_client)
+    assert resp.status_code == 302, "Order form did not redirect after submission"
+
+    from apps.orders.models import Order
+    order = Order.objects.get(source="web")
+    assert order.status == "pending"
+
+    dash = admin_client.get(reverse("dashboard"))
+    assert dash.status_code == 200
+    assert b"pending" in dash.content.lower() or str(order.pk).encode() in dash.content, (
+        "New pending order not visible on dashboard"
+    )
+
+
+@pytest.mark.django_db
+def test_web_order_saves_customer_and_order(client):
+    """Submitting the order form creates one Customer and one Order."""
+    from apps.customers.models import Customer
+    from apps.orders.models import Order
+
+    assert Customer.objects.count() == 0
+    assert Order.objects.count() == 0
+
+    resp = post_order(client, email="new@example.com", name="New Person")
+    assert resp.status_code == 302
+
+    assert Customer.objects.filter(email="new@example.com").count() == 1
+    assert Order.objects.filter(source="web", status="pending").count() == 1

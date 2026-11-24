@@ -58,3 +58,35 @@ def test_dashboard_is_staff_only_and_renders(client, admin_client):
     assert resp.status_code == 200
     assert b"Open longer than 30 days" in resp.content and b'class="highlight"' in resp.content
     assert admin_client.get(reverse("dashboard") + "?as_of=nonsense").status_code == 200
+
+
+def test_new_web_orders_appear_in_dashboard_data():
+    from apps.customers.models import Customer
+    from apps.orders.models import Order, Product
+
+    c = Customer.objects.create(email="web@example.com")
+    p = Product.objects.get(code="yearly")
+    Order.objects.create(
+        customer=c, product=p, order_date=TODAY, country="BE",
+        price_excl=D("149.00"), vat_rate=D("21.00"), vat_amount=D("31.29"),
+        total=D("180.29"), status="pending", source="web",
+    )
+    d = collect(TODAY)
+    assert d["new_web_order_count"] == 1
+    assert d["new_web_orders"][0].customer.email == "web@example.com"
+
+
+def test_no_new_orders_when_all_imported():
+    from apps.customers.models import Customer
+    from apps.orders.models import Order, Product
+
+    c = Customer.objects.create(email="imp@example.com")
+    p = Product.objects.get(code="monthly")
+    Order.objects.create(
+        customer=c, product=p, order_date=TODAY, country="BE",
+        price_excl=D("15.00"), vat_rate=D("21.00"), vat_amount=D("3.15"),
+        total=D("18.15"), status="pending", source="import",
+        legacy_reference="orders2026:99",
+    )
+    d = collect(TODAY)
+    assert d["new_web_order_count"] == 0

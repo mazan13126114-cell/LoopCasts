@@ -32,9 +32,18 @@ def collect(as_of):
 
     unverified_discounts = Order.objects.filter(discount_status="claimed_unverified").count()
 
+    # Web orders waiting for a staff action (no invoice yet).
+    new_web_orders = (
+        Order.objects.filter(status="pending", source="web")
+        .select_related("customer", "product")
+        .order_by("order_date")
+    )
+
     return {
         "as_of": as_of,
         "unverified_discount_count": unverified_discounts,
+        "new_web_order_count": new_web_orders.count(),
+        "new_web_orders": list(new_web_orders[:50]),
         "open_total": agg["total"] or Decimal("0.00"),
         "open_count": agg["n"],
         "old_total": old_agg["total"] or Decimal("0.00"),
