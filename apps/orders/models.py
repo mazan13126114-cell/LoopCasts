@@ -35,6 +35,7 @@ class Order(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
     source = models.CharField(max_length=20, choices=SOURCE_CHOICES, default="web")
     remark = models.TextField(blank=True)
+    invoice_nr = models.CharField(max_length=20, blank=True, db_index=True, help_text="Invoice number written in the old order file.")
     legacy_reference = models.CharField(max_length=100, blank=True, help_text="Key from the old files, used for idempotent imports.")
 
     class Meta:

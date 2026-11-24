@@ -1,4 +1,4 @@
-﻿# LoopCasts Admin - Project Log
+# LoopCasts Admin - Project Log
 
 (Written in simple English for my teacher.)
 
@@ -83,7 +83,7 @@ flowchart LR
   The prices are part of the database setup, so every fresh install has them. (3) Why does an order have `legacy_reference`? To make imports idempotent.
 - **Demo**: `python manage.py migrate`, `python manage.py createsuperuser`, `runserver`, open /admin/ and look at Products.
 ### Step 2 - Business rules (VAT, payment reference, invoice numbers)
-- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **Date / commit**: 2026-11-24 / 06b64a6
 - **What I did and why**: Wrote three small modules with unit tests: `vat.py` (which VAT applies), `reference.py` (Belgian payment
   reference with check digits) and `numbering.py` (next invoice number, gap/duplicate finder). Why: the old Excel files have duplicate
   and missing invoice numbers and some wrong VAT; these rules are the single source of truth for the app and for checking old data.
@@ -103,9 +103,42 @@ flowchart LR
 - **Likely teacher questions**: (1) Why mod 97? It is the Belgian check number, it catches typing mistakes. (2) What is reverse charge? The EU
   business customer reports the VAT in their own country. (3) How do you prove no duplicates? A test starts two threads at once.
 - **Demo**: `pytest apps/billing -v`; in `python manage.py shell` run `from apps.billing.vat import calculate_vat; from decimal import Decimal; calculate_vat(Decimal("149.00"), "BE")`.
+### Step 3a - Import orders (`import_orders`)
+- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **What I did and why**: Wrote a command that reads the two order spreadsheets (2025: 707 rows, 2026: 300 rows), cleans every
+  field, creates Customers and Orders, recalculates VAT with the Step 2 rules and writes every problem it cannot fix into the
+  ImportIssue table. Why: the orders are the heart of the business (renewals, invoices, bank matching) but the files have mixed date
+  formats, many spellings of the same country, prices like "EUR 149", mistyped emails and VAT numbers written ten ways.
+- **Files**: `apps/imports/common.py` (cleaning functions: dates, money, countries, emails, issue log, dry-run), `apps/imports/importers/orders.py`
+  (the order import), `apps/imports/management/commands/import_orders.py` and `_base.py`, `apps/imports/tests.py` (cleaning functions and
+  idempotency), models `ImportRun` (statistics of the last run) and `Order.invoice_nr` (needed to link invoices in 3b).
+- **How it works**: each row is cleaned: date (day first; a date such as 03/25/2026 is impossible day-first, so it is swapped and logged),
+  email (trim, lowercase, fix `@@` and a comma in the domain), country to a 2-letter code, product to a code, price to Decimal, VAT
+  recalculated. A row that cannot be understood is skipped and logged, never guessed. Each order gets a stable key
+  (`orders2025:<row>`), so running again updates instead of duplicating. `--dry-run` runs everything and rolls back. The "conflicted copy"
+  file is never imported; only counts of differences are stored.
+- **Decisions and alternatives**: Key by file and row instead of invoice number because 2026 has a repeated invoice number and 10 rows
+  without a number. Month-first dates are swapped only when day-first is impossible. Single-course names are matched to courses with
+  fuzzy matching (cutoff 0.8) once courses are imported (Step 3e); until then they are reported as "course not found".
+- **Problems met**: First run skipped 76 rows (euro sign lost by my own editing, month-first dates, email typos). Fixed and re-run: 0 skipped.
+  The brief says "10 without an invoice number" for 2026: 10 cells are blank and another 10 say "waiting", both are kept as pending orders.
+- **How to say this to the teacher**: "The import cleans the order sheets and never guesses: whatever it cannot fix is listed in a table
+  for a human. Running it twice gives the same database, and a dry run shows the result without saving. Counts are printed, never names."
+- **Likely teacher questions**: (1) What does idempotent mean? Same result however often you run it. (2) Why swap a month-first date?
+  When the month would be above 12 there is only one possible reading; it is logged. (3) Why not import the conflicted copy? It is an
+  out-of-sync duplicate; importing it would double orders, so we only count differences.
+- **Demo**: `python manage.py import_orders --dry-run`, then `python manage.py import_orders` twice and compare the counts, then open
+  /admin/imports/importissue/ and filter on severity.
+
 ## Data cleaning findings
 
-(Counts only. Filled in from Step 3.)
+(Counts only.)
+
+**Orders (3a)**: 1007 rows (707 in 2025, 300 in 2026) all imported, 0 skipped, 910 distinct customers. 26 month-first dates swapped to
+day-first; 7 emails with typos repaired; 66 companies without VAT number (kept, warning); 20 orders in 2026 without usable invoice
+number (10 blank, 10 "waiting"); countries written in many forms mapped to ISO codes (0 unknown); prices as text ("EUR 149", decimal comma) converted to Decimal.
+Conflicted copy of orders 2026 (not imported): 123 rows vs 300 in the real file, 98 identical, 25 only in the copy.
+Left for humans: single-course orders whose course must be matched (after Step 3e) and companies without VAT number.
 
 ## AI use
 
@@ -118,6 +151,6 @@ run the tests and decide what to keep. The assistant is told never to read the p
 ## Known limits and next steps
 
 - The first commit contains raw data in git history (see Step 0).
-- Next: Step 3a, import orders.
+- Next: Step 3b, import invoices.
 
 

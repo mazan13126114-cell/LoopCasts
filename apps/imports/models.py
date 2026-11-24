@@ -1,6 +1,18 @@
 from django.db import models
 
 
+class ImportRun(models.Model):
+    """Counts-only statistics of the last real (non dry-run) run of each import command."""
+
+    command = models.CharField(max_length=40, unique=True)
+    run_id = models.CharField(max_length=40)
+    finished_at = models.DateTimeField(auto_now=True)
+    stats = models.JSONField(default=dict)
+
+    def __str__(self):
+        return f"{self.command} ({self.run_id})"
+
+
 class ImportIssue(models.Model):
     SEVERITY_CHOICES = [("info", "Info"), ("warning", "Warning"), ("error", "Error")]
 
