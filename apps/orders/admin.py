@@ -52,6 +52,7 @@ class OrderAdmin(admin.ModelAdmin):
                 done += 1
                 # Show the set-password link in the admin so the customer can log in without email.
                 customer = order.customer
+                customer.refresh_from_db()
                 if customer and customer.user_id:
                     link = set_password_link(customer.user)
                     self.message_user(
