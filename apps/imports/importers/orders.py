@@ -81,7 +81,7 @@ def clean_row(values, default_year):
         problems.append(("date", date_, "month-first date swapped to day-first", "info"))
     e = clean_email(email)
     if e and e != str(email).strip().lower():
-        problems.append(("email", "", "email typo repaired (@@ or comma in domain, or inner spaces)", "info"))
+        problems.append(("email", "", "email typo repaired (double at-sign, comma in domain or inner spaces)", "info"))
     if not e:
         problems.append(("email", email, "email missing or invalid; row skipped", "error"))
     c = map_country(country)

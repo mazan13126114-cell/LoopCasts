@@ -333,3 +333,61 @@ def test_import_newsletter_dedupes_unsubscribes_and_flags_customers(tmp_path):
     from apps.imports.models import ImportRun
     s = ImportRun.objects.get(command="import_newsletter").stats
     assert s["list_duplicates_removed"] == 1 and s["unsubscribers_on_list"] == 1 and s["unsubscribers_still_on_send_list"] == 1
+
+
+# ------------------------------------------------------------------ 3g import_all and cleaning report
+
+from django.conf import settings  # noqa: E402
+
+from apps.imports.models import ImportRun  # noqa: E402
+
+
+@pytest.mark.django_db
+def test_cleaning_report_has_counts_but_no_personal_data(tmp_path, settings):
+    settings.REPORTS_DIR = tmp_path
+    ImportIssue.objects.create(run_id="r", source_file="f.xlsx", row_ref="2", field="email", raw_value="secret.person@example.com",
+                               problem="email missing or invalid; row skipped", severity="error")
+    ImportRun.objects.create(command="import_bank", run_id="r", stats={"lines": 1486, "incoming": 1450})
+    call_command("cleaning_report", stdout=open(tmp_path / "o.txt", "w"))
+    text = (tmp_path / "cleaning_report.md").read_text(encoding="utf-8")
+    assert "@" not in text and "secret" not in text
+    assert "| Bank lines | 1486 | 1486 | OK |" in text
+    assert "| f.xlsx | error | email missing or invalid; row skipped | 1 |" in text
+
+
+@pytest.mark.django_db
+def test_import_all_dry_run_rolls_back_everything(tmp_path):
+    make_raw_dir(tmp_path)
+    make_invoice_book(tmp_path)
+    (tmp_path / "Courses").mkdir()
+    wb = openpyxl.Workbook()
+    wb.active.title = "catalogue"
+    wb.active.append(["title", "level", "videos", "total_duration", "status", "published", "single_price"])
+    wb.save(tmp_path / "Courses" / "course catalogue.xlsx")
+    (tmp_path / "Courses" / "vimeo export 2026-06-30.csv").write_text(
+        "video_id,title,folder,duration_seconds,privacy,embed_domains,has_description,has_chapters,has_captions,uploaded\n", encoding="utf-8")
+    bank = tmp_path / "ADMIN (new)" / "bank"
+    bank.mkdir(parents=True)
+    (bank / "KBC export 2026-01-01 to 2026-06-30.csv").write_text(
+        "Rekeningnummer;Datum;Bedrag;Munt;Naam tegenpartij;Rekening tegenpartij;Vrije mededeling;Saldo\n"
+        "BE00;05/01/2026;18,15;EUR;Alice;BE11;hi;1,00\n", encoding="utf-8")
+    (tmp_path / "Website").mkdir()
+    (tmp_path / "Website" / "users table export 2026-06-30.sql").write_text(
+        "INSERT INTO `users` (`id`, `email`, `password`, `product`, `start_date`, `end_date`, `active`) VALUES\n"
+        "(1, 'u@x.com', 'x', 'yearly', '2026-01-01', '2026-12-31', 1);\n", encoding="latin1")
+    (tmp_path / "Marketing").mkdir()
+    wb = openpyxl.Workbook()
+    wb.active.title = "list"
+    wb.active.append(["email", "first name", "added", "sent?"])
+    wb.active.append(["n@x.com", "N", None, None])
+    wb.save(tmp_path / "Marketing" / "newsletter list MASTER.xlsx")
+    (tmp_path / "Mail exports" / "yasmine-inbox (unsubscribe replies)").mkdir(parents=True)
+
+    out = open(tmp_path / "o.txt", "w")
+    call_command("import_all", raw_dir=str(tmp_path), dry_run=True, stdout=out)
+    assert Order.objects.count() == 0 and Payment.objects.count() == 0 and Account.objects.count() == 0
+    call_command("import_all", raw_dir=str(tmp_path), stdout=out)
+    counts = (Order.objects.count(), Invoice.objects.count(), Payment.objects.count(), Account.objects.count())
+    call_command("import_all", raw_dir=str(tmp_path), stdout=out)
+    assert counts == (Order.objects.count(), Invoice.objects.count(), Payment.objects.count(), Account.objects.count())
+    assert counts[2] == 1 and counts[3] == 1

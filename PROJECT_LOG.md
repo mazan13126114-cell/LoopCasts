@@ -212,7 +212,7 @@ flowchart LR
 - **Demo**: `python manage.py import_courses --dry-run`; /admin/courses/video/ filter on privacy "anybody".
 
 ### Step 3f - Import the newsletter list and unsubscribe replies (`import_newsletter`)
-- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **Date / commit**: 2026-11-24 / e4af5f8
 - **What I did and why**: Imported the newsletter master list (6195 rows) without duplicates, and read the 46 unsubscribe replies (.eml files)
   to mark those senders as unsubscribed. Why: people who asked to be removed must not get mail again (GDPR/e-privacy), and
   the company never checked its list against those replies.
@@ -230,6 +230,23 @@ flowchart LR
 - **Likely teacher questions**: (1) Why not delete unsubscribed contacts? We need to remember that they unsubscribed. (2) Why "unknown" consent?
   The list has no consent evidence. (3) How do you avoid leaking addresses? Reports and console show counts only.
 - **Demo**: `python manage.py import_newsletter --dry-run`; /admin/marketing/newslettercontact/ filter consent "unsubscribed" + "on send list".
+
+### Step 3g - `import_all` and the cleaning report (`cleaning_report`)
+- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **What I did and why**: Added `import_all`, which runs all six imports in the right order (courses, orders, invoices, bank, users, newsletter),
+  and `cleaning_report`, which writes `data/reports/cleaning_report.md`: expected numbers from the brief next to the numbers found, the duplicate and
+  missing invoice numbers, the conflicted-copy comparison and all issues grouped by file, severity and problem. Why: the teacher (and the company)
+  must be able to see in one page what was messy and what is still for humans, without personal data.
+- **Files**: `apps/imports/management/commands/import_all.py`, `cleaning_report.py`, tests in `apps/imports/tests.py`.
+- **How it works**: `import_all` wraps the six commands in one transaction; with `--dry-run` it rolls everything back at the end, so you can
+  test safely on the real files. The report only reads the saved run statistics and the ImportIssue table; raw values (emails, names, bank lines)
+  are never written. A test checks that no "@" and no raw value reaches the report. `data/reports/` is git-ignored as well.
+- **Decisions and alternatives**: Statistics are stored per command in the `ImportRun` table, so the report does not have to read the raw files again.
+- **Problems met**: the first report said "DIFFERENT" for newsletter duplicates (230 vs about 228): 2 more duplicates appear after typo repair, so the check is approximate.
+- **How to say this to the teacher**: "One command loads everything, and running it twice changes nothing. One page shows expected against found numbers
+  for every file, and lists what a human still has to fix."
+- **Likely teacher questions**: (1) How do you know the imports are correct? The report compares 23 counts with the brief; 22 match exactly, 1 is approximate. (2) Is the report safe to share? It has counts only. (3) What is left manual? Duplicate and missing invoice numbers, VAT mismatches, ambiguous courses, invalid emails.
+- **Demo**: `python manage.py import_all --dry-run`, `python manage.py import_all`, `python manage.py cleaning_report`, open `data/reports/cleaning_report.md`.
 
 ## Data cleaning findings
 
@@ -272,6 +289,6 @@ run the tests and decide what to keep. The assistant is told never to read the p
 
 - The first commit contains raw data in git history (see Step 0).
 - Monthly invoices cannot be VAT-checked (customers without country).
-- Next: Step 3g, import_all and the cleaning report.
+- Next: Step 4a, public order form.
 
 
