@@ -62,7 +62,7 @@ flowchart LR
 - **Demo**: `python manage.py check`, `pytest`, `python manage.py runserver`, open http://127.0.0.1:8000/admin/.
 
 ### Step 1 - Data model
-- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **Date / commit**: 2026-11-24 / 318da5d
 - **What I did and why**: Created the 11 database models (Customer, Product, Order, Invoice, Payment, Account, Course, Video,
   NewsletterContact, ImportIssue, plus a small InvoiceCounter helper) and registered them in the admin with search, filters and date
   hierarchy. The four products are seeded by a migration (15, 149, 599, 39 euro excl. VAT; team = 5 seats). Why: the company keeps this
@@ -82,6 +82,27 @@ flowchart LR
 - **Likely teacher questions**: (1) Why Decimal? Floats cannot store 0.1 exactly, which is wrong for money. (2) Why a seed migration?
   The prices are part of the database setup, so every fresh install has them. (3) Why does an order have `legacy_reference`? To make imports idempotent.
 - **Demo**: `python manage.py migrate`, `python manage.py createsuperuser`, `runserver`, open /admin/ and look at Products.
+### Step 2 - Business rules (VAT, payment reference, invoice numbers)
+- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **What I did and why**: Wrote three small modules with unit tests: `vat.py` (which VAT applies), `reference.py` (Belgian payment
+  reference with check digits) and `numbering.py` (next invoice number, gap/duplicate finder). Why: the old Excel files have duplicate
+  and missing invoice numbers and some wrong VAT; these rules are the single source of truth for the app and for checking old data.
+- **Files**: `apps/billing/vat.py`, `apps/billing/reference.py`, `apps/billing/numbering.py`, `apps/billing/tests.py` (VAT examples, rounding,
+  reference check digits, consecutive numbers, two simultaneous requests).
+- **How it works**: Belgium pays 21%; an EU company with a VAT number outside Belgium pays 0% (reverse charge); EU private people pay 21%;
+  outside the EU 0%. VAT is rounded half up using Decimal (149.00 -> 31.29 -> total 180.29). The payment reference is 10 digits plus
+  (those digits mod 97, or 97 if 0), e.g. +++000/0000/00097+++; for an invoice it is built from year and sequence (2026-0029 -> 20260029).
+  The next invoice number is taken inside a database transaction: the counter row for the year is locked (an UPDATE plus
+  `select_for_update`), so two people clicking at the same moment get different numbers.
+- **Decisions and alternatives**: Reading "the last invoice" in Python and adding 1 was rejected because two requests can read the same
+  value. A Belgian company is charged 21% even with a VAT number (domestic sale). The counter starts after the highest number already stored.
+- **Problems met**: SQLite has no row locks, so the concurrency test uses a retry on "database is locked"; on Postgres the row lock does the job.
+- **How to say this to the teacher**: "The VAT, reference and invoice-number rules live in small tested modules. The invoice number comes
+  from a locked counter inside a transaction, so duplicates cannot happen even with simultaneous requests. All money is Decimal and
+  rounded half up."
+- **Likely teacher questions**: (1) Why mod 97? It is the Belgian check number, it catches typing mistakes. (2) What is reverse charge? The EU
+  business customer reports the VAT in their own country. (3) How do you prove no duplicates? A test starts two threads at once.
+- **Demo**: `pytest apps/billing -v`; in `python manage.py shell` run `from apps.billing.vat import calculate_vat; from decimal import Decimal; calculate_vat(Decimal("149.00"), "BE")`.
 ## Data cleaning findings
 
 (Counts only. Filled in from Step 3.)
@@ -97,5 +118,6 @@ run the tests and decide what to keep. The assistant is told never to read the p
 ## Known limits and next steps
 
 - The first commit contains raw data in git history (see Step 0).
-- Next: Step 2, business rules (VAT, invoice numbers, payment reference).
+- Next: Step 3a, import orders.
+
 
