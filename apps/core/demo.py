@@ -70,8 +70,10 @@ class DemoBuilder:
     # ----------------------------------------------------------- reset / verify
     @staticmethod
     def wipe():
-        for model in (Payment, Invoice, Order, Account, Video, Course, NewsletterContact, ImportIssue, ImportRun, InvoiceCounter, Customer):
+        for model in (Payment, Invoice, Order, Account, Video, NewsletterContact, ImportIssue, ImportRun, InvoiceCounter, Customer):
             model.objects.all().delete()
+        # Only wipe demo placeholder courses (slug starts with demo-course-); imported real courses survive a reset.
+        Course.objects.filter(slug__startswith="demo-course-").delete()
         get_user_model().objects.filter(is_staff=False, is_superuser=False).delete()
 
     @staticmethod

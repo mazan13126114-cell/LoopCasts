@@ -1,0 +1,842 @@
+[
+{
+  "model": "courses.course",
+  "pk": 121,
+  "fields": {
+    "title": "n8n basics",
+    "slug": "n8n-basics",
+    "level": "beginner",
+    "video_count": 12,
+    "duration_minutes": 80,
+    "status": "live",
+    "published": "2023-03-14",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 122,
+  "fields": {
+    "title": "Webhooks from zero",
+    "slug": "webhooks-from-zero",
+    "level": "beginner",
+    "video_count": 9,
+    "duration_minutes": 55,
+    "status": "live",
+    "published": "2023-05-02",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 123,
+  "fields": {
+    "title": "REST APIs for data people",
+    "slug": "rest-apis-for-data-people",
+    "level": "beginner",
+    "video_count": 14,
+    "duration_minutes": 105,
+    "status": "live",
+    "published": "2023-09-19",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 124,
+  "fields": {
+    "title": "Shell scripting that saves your week",
+    "slug": "shell-scripting-that-saves-your-week",
+    "level": "intermediate",
+    "video_count": 11,
+    "duration_minutes": 70,
+    "status": "live",
+    "published": "2023-11-07",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 125,
+  "fields": {
+    "title": "Cron and schedulers",
+    "slug": "cron-and-schedulers",
+    "level": "intermediate",
+    "video_count": 7,
+    "duration_minutes": 48,
+    "status": "live",
+    "published": "2024-01-16",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 126,
+  "fields": {
+    "title": "GitHub Actions in practice",
+    "slug": "github-actions-in-practice",
+    "level": "intermediate",
+    "video_count": 10,
+    "duration_minutes": 65,
+    "status": "live",
+    "published": "2024-03-12",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 127,
+  "fields": {
+    "title": "n8n error handling",
+    "slug": "n8n-error-handling",
+    "level": "intermediate",
+    "video_count": 8,
+    "duration_minutes": 52,
+    "status": "live",
+    "published": "2024-05-28",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 128,
+  "fields": {
+    "title": "Zapier to n8n migration",
+    "slug": "zapier-to-n8n-migration",
+    "level": "beginner",
+    "video_count": 6,
+    "duration_minutes": 41,
+    "status": "retired",
+    "published": "2024-09-03",
+    "single_price": null
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 129,
+  "fields": {
+    "title": "Prompt engineering for workflows",
+    "slug": "prompt-engineering-for-workflows",
+    "level": "beginner",
+    "video_count": 10,
+    "duration_minutes": 75,
+    "status": "live",
+    "published": "2025-01-21",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 130,
+  "fields": {
+    "title": "AI agents with n8n",
+    "slug": "ai-agents-with-n8n",
+    "level": "advanced",
+    "video_count": 13,
+    "duration_minutes": 110,
+    "status": "live",
+    "published": "2025-04-08",
+    "single_price": "49.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 131,
+  "fields": {
+    "title": "RAG on your own documents",
+    "slug": "rag-on-your-own-documents",
+    "level": "advanced",
+    "video_count": 9,
+    "duration_minutes": 72,
+    "status": "live",
+    "published": "2025-06-17",
+    "single_price": "49.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 132,
+  "fields": {
+    "title": "Invoices without typing",
+    "slug": "invoices-without-typing",
+    "level": "intermediate",
+    "video_count": 8,
+    "duration_minutes": null,
+    "status": "draft",
+    "published": null,
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 133,
+  "fields": {
+    "title": "MCP servers explained",
+    "slug": "mcp-servers-explained",
+    "level": "advanced",
+    "video_count": 6,
+    "duration_minutes": 38,
+    "status": "draft",
+    "published": "2026-01-13",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 134,
+  "fields": {
+    "title": "n8n basics (2026 edition)",
+    "slug": "n8n-basics-2026-edition",
+    "level": "beginner",
+    "video_count": 0,
+    "duration_minutes": null,
+    "status": "draft",
+    "published": null,
+    "single_price": null
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 135,
+  "fields": {
+    "title": "Self-hosting n8n with Docker",
+    "slug": "self-hosting-n8n-with-docker",
+    "level": "intermediate",
+    "video_count": 9,
+    "duration_minutes": 62,
+    "status": "live",
+    "published": "2025-10-14",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 136,
+  "fields": {
+    "title": "Make.com for n8n people",
+    "slug": "makecom-for-n8n-people",
+    "level": "advanced",
+    "video_count": 11,
+    "duration_minutes": 139,
+    "status": "live",
+    "published": "2025-09-10",
+    "single_price": "49.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 137,
+  "fields": {
+    "title": "Google Sheets as a database (and why not)",
+    "slug": "google-sheets-as-a-database-and-why-not",
+    "level": "beginner",
+    "video_count": 14,
+    "duration_minutes": 178,
+    "status": "live",
+    "published": "2019-08-12",
+    "single_price": "49.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 138,
+  "fields": {
+    "title": "Slack bots with n8n",
+    "slug": "slack-bots-with-n8n",
+    "level": "advanced",
+    "video_count": 7,
+    "duration_minutes": 102,
+    "status": "live",
+    "published": "2019-02-06",
+    "single_price": null
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 139,
+  "fields": {
+    "title": "Airtable automations",
+    "slug": "airtable-automations",
+    "level": "beginner",
+    "video_count": 6,
+    "duration_minutes": 68,
+    "status": "live",
+    "published": "2026-06-23",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 140,
+  "fields": {
+    "title": "OAuth2 without tears",
+    "slug": "oauth2-without-tears",
+    "level": "advanced",
+    "video_count": 12,
+    "duration_minutes": 176,
+    "status": "retired",
+    "published": "2026-06-23",
+    "single_price": "49.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 141,
+  "fields": {
+    "title": "JSON for the impatient",
+    "slug": "json-for-the-impatient",
+    "level": "beginner",
+    "video_count": 5,
+    "duration_minutes": 56,
+    "status": "live",
+    "published": "2021-11-06",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 142,
+  "fields": {
+    "title": "Regex you will actually use",
+    "slug": "regex-you-will-actually-use",
+    "level": "advanced",
+    "video_count": 9,
+    "duration_minutes": 122,
+    "status": "live",
+    "published": "2023-07-20",
+    "single_price": null
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 143,
+  "fields": {
+    "title": "Docker for automation people",
+    "slug": "docker-for-automation-people",
+    "level": "advanced",
+    "video_count": 11,
+    "duration_minutes": 124,
+    "status": "live",
+    "published": "2026-02-14",
+    "single_price": null
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 144,
+  "fields": {
+    "title": "Python scripts in your workflow",
+    "slug": "python-scripts-in-your-workflow",
+    "level": "",
+    "video_count": 6,
+    "duration_minutes": 85,
+    "status": "live",
+    "published": "2019-10-13",
+    "single_price": "49.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 145,
+  "fields": {
+    "title": "Scraping politely",
+    "slug": "scraping-politely",
+    "level": "beginner",
+    "video_count": 13,
+    "duration_minutes": 175,
+    "status": "live",
+    "published": "2023-10-13",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 146,
+  "fields": {
+    "title": "PDF generation",
+    "slug": "pdf-generation",
+    "level": "intermediate",
+    "video_count": 5,
+    "duration_minutes": 60,
+    "status": "live",
+    "published": "2023-04-05",
+    "single_price": null
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 147,
+  "fields": {
+    "title": "E-mail parsing",
+    "slug": "e-mail-parsing",
+    "level": "intermediate",
+    "video_count": 9,
+    "duration_minutes": 108,
+    "status": "live",
+    "published": "2023-05-05",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 148,
+  "fields": {
+    "title": "Stripe webhooks",
+    "slug": "stripe-webhooks",
+    "level": "intermediate",
+    "video_count": 13,
+    "duration_minutes": 170,
+    "status": "live",
+    "published": "2020-08-02",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 149,
+  "fields": {
+    "title": "Mollie payments",
+    "slug": "mollie-payments",
+    "level": "intermediate",
+    "video_count": 6,
+    "duration_minutes": 57,
+    "status": "live",
+    "published": "2026-03-19",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 150,
+  "fields": {
+    "title": "HubSpot + n8n",
+    "slug": "hubspot-n8n",
+    "level": "intermediate",
+    "video_count": 8,
+    "duration_minutes": 110,
+    "status": "live",
+    "published": "2025-10-14",
+    "single_price": "49.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 151,
+  "fields": {
+    "title": "Notion API",
+    "slug": "notion-api",
+    "level": "intermediate",
+    "video_count": 7,
+    "duration_minutes": 74,
+    "status": "live",
+    "published": "2026-04-11",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 152,
+  "fields": {
+    "title": "Telegram bots",
+    "slug": "telegram-bots",
+    "level": "beginner",
+    "video_count": 15,
+    "duration_minutes": 202,
+    "status": "live",
+    "published": "2024-08-26",
+    "single_price": "49.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 153,
+  "fields": {
+    "title": "Queue mode and scaling n8n",
+    "slug": "queue-mode-and-scaling-n8n",
+    "level": "",
+    "video_count": 7,
+    "duration_minutes": 109,
+    "status": "live",
+    "published": "2024-06-15",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 154,
+  "fields": {
+    "title": "Backups that restore",
+    "slug": "backups-that-restore",
+    "level": "beginner",
+    "video_count": 13,
+    "duration_minutes": 156,
+    "status": "live",
+    "published": "2022-09-04",
+    "single_price": "49.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 155,
+  "fields": {
+    "title": "Monitoring your workflows",
+    "slug": "monitoring-your-workflows",
+    "level": "intermediate",
+    "video_count": 8,
+    "duration_minutes": 91,
+    "status": "live",
+    "published": "2019-03-27",
+    "single_price": null
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 156,
+  "fields": {
+    "title": "LLM structured output",
+    "slug": "llm-structured-output",
+    "level": "intermediate",
+    "video_count": 9,
+    "duration_minutes": 99,
+    "status": "live",
+    "published": "2024-04-07",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 157,
+  "fields": {
+    "title": "Local LLMs with Ollama",
+    "slug": "local-llms-with-ollama",
+    "level": "advanced",
+    "video_count": 11,
+    "duration_minutes": 145,
+    "status": "live",
+    "published": "2020-05-09",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 158,
+  "fields": {
+    "title": "Vector databases in 60 minutes",
+    "slug": "vector-databases-in-60-minutes",
+    "level": "beginner",
+    "video_count": 12,
+    "duration_minutes": 152,
+    "status": "live",
+    "published": "2026-06-23",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 159,
+  "fields": {
+    "title": "Whisper: transcripts for free",
+    "slug": "whisper-transcripts-for-free",
+    "level": "",
+    "video_count": 7,
+    "duration_minutes": 100,
+    "status": "live",
+    "published": "2022-08-12",
+    "single_price": null
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 160,
+  "fields": {
+    "title": "Evaluating prompts",
+    "slug": "evaluating-prompts",
+    "level": "advanced",
+    "video_count": 8,
+    "duration_minutes": 102,
+    "status": "retired",
+    "published": "2024-07-15",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 161,
+  "fields": {
+    "title": "Human-in-the-loop patterns",
+    "slug": "human-in-the-loop-patterns",
+    "level": "beginner",
+    "video_count": 16,
+    "duration_minutes": 186,
+    "status": "live",
+    "published": "2026-06-23",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 162,
+  "fields": {
+    "title": "Secrets management",
+    "slug": "secrets-management",
+    "level": "advanced",
+    "video_count": 11,
+    "duration_minutes": 135,
+    "status": "live",
+    "published": "2023-05-23",
+    "single_price": "49.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 163,
+  "fields": {
+    "title": "GDPR for automation builders",
+    "slug": "gdpr-for-automation-builders",
+    "level": "intermediate",
+    "video_count": 12,
+    "duration_minutes": 150,
+    "status": "live",
+    "published": "2019-02-28",
+    "single_price": null
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 164,
+  "fields": {
+    "title": "BPMN for developers",
+    "slug": "bpmn-for-developers",
+    "level": "advanced",
+    "video_count": 12,
+    "duration_minutes": 134,
+    "status": "live",
+    "published": "2024-01-25",
+    "single_price": null
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 165,
+  "fields": {
+    "title": "Idempotency explained",
+    "slug": "idempotency-explained",
+    "level": "intermediate",
+    "video_count": 13,
+    "duration_minutes": 180,
+    "status": "live",
+    "published": "2021-11-28",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 166,
+  "fields": {
+    "title": "Rate limits and retries",
+    "slug": "rate-limits-and-retries",
+    "level": "intermediate",
+    "video_count": 12,
+    "duration_minutes": 150,
+    "status": "live",
+    "published": "2020-01-08",
+    "single_price": "49.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 167,
+  "fields": {
+    "title": "Zapier vs Make vs n8n",
+    "slug": "zapier-vs-make-vs-n8n",
+    "level": "intermediate",
+    "video_count": 14,
+    "duration_minutes": 171,
+    "status": "live",
+    "published": "2020-10-18",
+    "single_price": "49.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 168,
+  "fields": {
+    "title": "Home automation with n8n",
+    "slug": "home-automation-with-n8n",
+    "level": "intermediate",
+    "video_count": 7,
+    "duration_minutes": 98,
+    "status": "live",
+    "published": null,
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 169,
+  "fields": {
+    "title": "Git for workflow exports",
+    "slug": "git-for-workflow-exports",
+    "level": "advanced",
+    "video_count": 16,
+    "duration_minutes": 186,
+    "status": "live",
+    "published": "2022-05-02",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 170,
+  "fields": {
+    "title": "CI/CD for n8n",
+    "slug": "cicd-for-n8n",
+    "level": "beginner",
+    "video_count": 6,
+    "duration_minutes": 96,
+    "status": "live",
+    "published": "2023-07-15",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 171,
+  "fields": {
+    "title": "Excel to API",
+    "slug": "excel-to-api",
+    "level": "advanced",
+    "video_count": 15,
+    "duration_minutes": 186,
+    "status": "retired",
+    "published": "2021-04-15",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 172,
+  "fields": {
+    "title": "Data cleaning in the Code node",
+    "slug": "data-cleaning-in-the-code-node",
+    "level": "beginner",
+    "video_count": 7,
+    "duration_minutes": 91,
+    "status": "live",
+    "published": "2020-06-18",
+    "single_price": null
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 173,
+  "fields": {
+    "title": "Dates and time zones",
+    "slug": "dates-and-time-zones",
+    "level": "advanced",
+    "video_count": 11,
+    "duration_minutes": 134,
+    "status": "live",
+    "published": "2020-02-23",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 174,
+  "fields": {
+    "title": "Invoicing workflows",
+    "slug": "invoicing-workflows",
+    "level": "intermediate",
+    "video_count": 15,
+    "duration_minutes": 167,
+    "status": "live",
+    "published": "2024-12-26",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 175,
+  "fields": {
+    "title": "CRM sync patterns",
+    "slug": "crm-sync-patterns",
+    "level": "intermediate",
+    "video_count": 11,
+    "duration_minutes": 135,
+    "status": "live",
+    "published": "2019-09-19",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 176,
+  "fields": {
+    "title": "Testing workflows",
+    "slug": "testing-workflows",
+    "level": "",
+    "video_count": 14,
+    "duration_minutes": 217,
+    "status": "live",
+    "published": "2024-01-23",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 177,
+  "fields": {
+    "title": "Sub-workflows and reuse",
+    "slug": "sub-workflows-and-reuse",
+    "level": "beginner",
+    "video_count": 8,
+    "duration_minutes": 129,
+    "status": "live",
+    "published": "2023-12-10",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 178,
+  "fields": {
+    "title": "Webhook security",
+    "slug": "webhook-security",
+    "level": "intermediate",
+    "video_count": 10,
+    "duration_minutes": 121,
+    "status": "live",
+    "published": "2025-07-16",
+    "single_price": "39.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 179,
+  "fields": {
+    "title": "Agents with memory",
+    "slug": "agents-with-memory",
+    "level": "beginner",
+    "video_count": 15,
+    "duration_minutes": 180,
+    "status": "live",
+    "published": "2024-08-25",
+    "single_price": "49.00"
+  }
+},
+{
+  "model": "courses.course",
+  "pk": 180,
+  "fields": {
+    "title": "Multi-agent setups",
+    "slug": "multi-agent-setups",
+    "level": "beginner",
+    "video_count": 6,
+    "duration_minutes": 78,
+    "status": "live",
+    "published": "2026-03-16",
+    "single_price": "49.00"
+  }
+}
+]

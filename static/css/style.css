@@ -48,3 +48,14 @@ button.link { background: none; color: var(--ink); padding: 0; border: 0; font: 
 button.link:hover { background: none; text-decoration: underline; }
 
 .demo-banner { background: #fff3cd; color: #664d03; text-align: center; padding: .4rem 1rem; font-size: .9rem; border-bottom: 1px solid #ffe69c; }
+
+/* Course catalogue */
+.course-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1.25rem; margin-bottom: 1.5rem; }
+.course-card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.course-placeholder { background: #e8ecf0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem 1rem; gap: .5rem; }
+.play-icon { font-size: 2.5rem; color: #9aa5b4; }
+.placeholder-label { font-size: .78rem; color: #6b7c93; text-align: center; }
+.course-info { padding: .85rem 1rem; }
+.course-info h3 { margin: 0 0 .4rem; font-size: 1rem; }
+.course-meta { margin: 0; font-size: .82rem; color: #555; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.course-meta .price { font-weight: 700; color: var(--ink); }

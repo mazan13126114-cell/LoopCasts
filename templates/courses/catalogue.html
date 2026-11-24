@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Courses - LoopCasts{% endblock %}
+{% block content %}
+<h1>Course catalogue</h1>
+<p class="muted">{{ courses|length }} course{{ courses|length|pluralize }} available.</p>
+<div class="course-grid">
+{% for course in courses %}
+  <div class="course-card">
+    <div class="course-placeholder">
+      <span class="play-icon">&#9654;</span>
+      <span class="placeholder-label">Video available &mdash; demo placeholder</span>
+    </div>
+    <div class="course-info">
+      <h3>{{ course.title }}</h3>
+      <p class="course-meta">
+        {% if course.level %}<span class="badge ok">{{ course.get_level_display }}</span>{% endif %}
+        {% if course.video_count %}<span>{{ course.video_count }} video{{ course.video_count|pluralize }}</span>{% endif %}
+        {% if course.duration_minutes %}<span>{{ course.duration_minutes }} min</span>{% endif %}
+        {% if course.single_price %}<span class="price">&euro;&nbsp;{{ course.single_price }}</span>{% endif %}
+      </p>
+    </div>
+  </div>
+{% empty %}
+  <p>No courses published yet.</p>
+{% endfor %}
+</div>
+{% endblock %}

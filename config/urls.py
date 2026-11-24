@@ -15,6 +15,7 @@ urlpatterns = [
     path("accounts/", include("apps.accounts.urls")),
     path("bank/", include("apps.billing.urls")),
     path("imports/", include("apps.imports.urls")),
+    path("courses/", include("apps.courses.urls")),
     path("dashboard/", billing_views.dashboard, name="dashboard"),
     path("", RedirectView.as_view(pattern_name="order_form", permanent=False)),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

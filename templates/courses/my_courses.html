@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}My courses - LoopCasts{% endblock %}
+{% block content %}
+<h1>My courses</h1>
+{% if not customer %}
+  <p class="note">This login is not linked to a customer record.</p>
+{% elif not courses %}
+  <p>You have no active courses. <a href="{% url 'course_catalogue' %}">Browse the catalogue</a> or <a href="{% url 'order_form' %}">place an order</a>.</p>
+{% else %}
+  <p class="muted">{{ courses|length }} course{{ courses|length|pluralize }} included in your subscription.</p>
+  <div class="course-grid">
+  {% for course in courses %}
+    <div class="course-card">
+      <div class="course-placeholder">
+        <span class="play-icon">&#9654;</span>
+        <span class="placeholder-label">Video available &mdash; demo placeholder</span>
+      </div>
+      <div class="course-info">
+        <h3>{{ course.title }}</h3>
+        <p class="course-meta">
+          {% if course.level %}<span class="badge ok">{{ course.get_level_display }}</span>{% endif %}
+          {% if course.video_count %}<span>{{ course.video_count }} video{{ course.video_count|pluralize }}</span>{% endif %}
+          {% if course.duration_minutes %}<span>{{ course.duration_minutes }} min</span>{% endif %}
+        </p>
+      </div>
+    </div>
+  {% endfor %}
+  </div>
+{% endif %}
+<p><a href="{% url 'customer_home' %}">&larr; My account</a></p>
+{% endblock %}
