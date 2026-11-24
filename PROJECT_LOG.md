@@ -431,7 +431,7 @@ flowchart LR
 - **Demo**: rename the header "email" to "E-mail" in a copy of an order file in a temporary folder and run `python manage.py import_orders --raw-dir <folder> --dry-run`; then rename it to "xyz" and read the error.
 
 ### Step 6c - "Fix import issues" page and the date line in the report
-- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **Date / commit**: 2026-11-24 / 3fdd77a
 - **What I did and why**: A staff page (menu: "Fix import issues") that lists the values the import could not understand, grouped by problem and raw value with the number of rows. Staff choose what the value
   means; the choice is saved as a MappingRule. A button "Re-run affected imports" then runs only the imports that had those problems. The cleaning report got a new "Dates" section with the number of ambiguous
   day/month dates and the number of swaps. Why: so that a new spelling is solved in two clicks by the people who know the answer, without a developer.
