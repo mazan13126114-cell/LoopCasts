@@ -1,5 +1,6 @@
 from django.db import connection
 from django.http import JsonResponse
+from django.shortcuts import render
 
 
 def health(request):
@@ -11,3 +12,7 @@ def health(request):
     except Exception:  # any database problem means "not healthy"
         return JsonResponse({"status": "error"}, status=503)
     return JsonResponse({"status": "ok"})
+
+
+def about(request):
+    return render(request, "core/about.html")

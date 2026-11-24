@@ -7,11 +7,12 @@
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
 <body>
-  {% if DEMO_MODE %}<div class="demo-banner">Demo site - all data is fake. Do not enter real personal data.</div>{% endif %}
+  {% if DEMO_MODE %}<div class="demo-banner">Demo with fake data — do not enter real personal data.</div>{% endif %}
   <header class="site-header">
     <a class="brand" href="/">LoopCasts</a>
     <nav>
       <a href="{% url 'order_form' %}">Order</a>
+      <a href="{% url 'about' %}">About</a>
       {% if user.is_authenticated %}<a href="{% url 'customer_home' %}">My account</a>
         <form method="post" action="{% url 'logout' %}" class="inline">{% csrf_token %}<button type="submit" class="link">Log out</button></form>
       {% else %}<a href="{% url 'login' %}">Log in</a>{% endif %}

@@ -7,6 +7,7 @@ from apps.core import views as core_views
 
 urlpatterns = [
     path("health/", core_views.health, name="health"),
+    path("about/", core_views.about, name="about"),
     path("admin/", admin.site.urls),
     path("order/", include("apps.orders.urls")),
     path("accounts/", include("apps.accounts.urls")),

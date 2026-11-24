@@ -498,7 +498,7 @@ In plain words, for when an import says something is wrong:
 5. **Write down what you decided** in the "notes" field of the rule or discount (who, why). Assumptions go in the notes as "ASSUMPTION, TO CONFIRM" until the company confirms them (BLACKFRIDAY 30% is one).
 
 ### Step 7a - Discounts: confirmed data, discount amounts on orders, invoice breakdown
-- **Date / commit**: 2026-11-24 / (hash added after push)
+- **Date / commit**: 2026-11-24 / 764e794
 - **What I did and why**: Updated the two seeded discounts with the evidence from the files, added a Student discount placeholder, and recorded the discount amount and percentage on each order so the invoice can show "list price, discount, net price".
 - **Files**: `apps/orders/migrations/0006_update_discounts.py`, `0007_discount_amount_percentage.py`, `apps/orders/models.py` (two new fields), `apps/orders/services.py` (apply_discount and quote now return the amount and pct), `apps/imports/importers/orders.py` (discount_amount and discount_percentage written on import), `apps/billing/pdf.py` (discount breakdown in the PDF), `apps/imports/management/commands/cleaning_report.py` (discount section), `apps/orders/tests.py` (new tests for all three discounts).
 - **How it works**: `apply_discount` returns `(price, code, amount, pct)`. For web orders, `create_pending_order` saves them. For imported orders, the importer computes `list_price - actual_price` when a discount code was found in the remark. The PDF shows the full breakdown only when `discount_amount > 0`.
@@ -506,6 +506,16 @@ In plain words, for when an import says something is wrong:
 - **How to say this to the teacher**: "The dates and products for BLACKFRIDAY came from the order files; the SUMMER26 percentage came from the newsletter. No fact was invented. When a discount changes the price, the invoice shows the original list price, the discount line and the net price."
 - **Likely teacher questions**: (1) How do you know BLACKFRIDAY is 30%? Orders say "BF -30%" in the remark; it's marked ASSUMPTION, TO CONFIRM. (2) Why is STUDENT inactive? No percentage was given; activating it without a number would create invoices at the wrong price. (3) Where is the discount stored on the order? In discount_code, discount_percentage and discount_amount.
 - **Demo**: place an order with SUMMER26 (use a date in July 2026 or set the expiry to null temporarily), create an invoice, download the PDF — it should show "list price / discount / net price / VAT / total".
+
+### Step 7b - Demo hardening: startup check, demo users, About page
+- **Date / commit**: 2026-11-24 / (hash added after push)
+- **What I did and why**: Made the public demo safer: the app refuses to start in production if `data/raw/` exists (raw company data must never reach the demo server), the demo banner text is clearer, the `demo_data` command creates two demo logins and prints their credentials to the build log once, and a short `/about` page explains the project.
+- **Files**: `apps/core/apps.py` (startup check), `apps/core/management/commands/demo_data.py` (demo users), `templates/base.html` (banner text), `templates/core/about.html` (new page), `apps/core/views.py` (about view), `config/urls.py` (about URL), `README.md` (updated deploy steps), `apps/core/tests.py` (3 new tests).
+- **How it works**: `CoreConfig.ready()` runs when Django starts; if `DEBUG` is false and `data/raw/` exists, it raises `RuntimeError` immediately so the deploy fails before any request is served. Demo users get passwords from `DEMO_STAFF_PASSWORD` and `DEMO_CUSTOMER_PASSWORD` env vars; if the vars are not set, safe defaults are printed (not stored in code).
+- **Decisions**: The startup check is in `AppConfig.ready()` so it runs for the web server, the shell and management commands — there is no way to reach the app without passing the check.
+- **How to say this to the teacher**: "The demo server can never accidentally serve real company data: if the raw files are there, the app refuses to start. Demo users are created with passwords from environment variables, so the password is never in the repository."
+- **Likely teacher questions**: (1) What if someone adds data/raw/ to the Render server by hand? The next deploy or restart refuses to boot and the platform reports an error. (2) Where do the demo passwords go? They are printed to the build log by `demo_data`, then forgotten; set env vars in Render's dashboard to control them.
+- **Demo**: show `/about`, the demo banner, and the build log line that prints the demo credentials.
 
 ## Assumptions to confirm
 - BLACKFRIDAY 30%: seen in order remarks ("BF -30%"), official rate not confirmed.

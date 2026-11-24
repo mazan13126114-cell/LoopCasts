@@ -96,12 +96,17 @@ The public site must only contain fake data. The raw data is not in the reposito
 1. Push this repository to GitHub (done).
 2. In Render choose **New > Blueprint** and select the repository. `render.yaml` creates a free web service and a free Postgres database and sets
    `DEBUG=false`, `DEMO_MODE=true`, a generated `SECRET_KEY` and `DATABASE_URL`.
-3. `build.sh` installs, runs `collectstatic` and `migrate`, loads the fake data into the empty database and runs `demo_data --verify` (the deploy fails if anything is not fake).
-4. Open the service URL. `/health/` answers `{"status": "ok"}` and is used as the health check.
-5. Create a staff login: in the Render shell run `python manage.py createsuperuser`.
+3. `build.sh` installs, runs `collectstatic` and `migrate`, loads fake data (`demo_data`) and verifies it (`demo_data --verify`).
+   The deploy fails if the database contains non-fake data or if `data/raw/` is present on the server.
+4. Open the service URL. `/health/` answers `{"status": "ok"}` and `/about/` describes the project.
+5. The `demo_data` command creates two demo logins and prints them to the build log once:
+   - Staff: `staff@example.com` (password from env var `DEMO_STAFF_PASSWORD`, default `demo-staff-change-me`)
+   - Customer: `customer@example.com` (password from env var `DEMO_CUSTOMER_PASSWORD`)
+   Set `DEMO_STAFF_PASSWORD` and `DEMO_CUSTOMER_PASSWORD` as environment variables in Render to use strong passwords.
 
 Environment variables: `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `DATABASE_URL`, `CSRF_TRUSTED_ORIGINS` (Render adds its own host automatically via `RENDER_EXTERNAL_HOSTNAME`),
-optional `DEMO_MODE`, `SITE_URL`, `COMPANY_NAME`, `COMPANY_ADDRESS`, `COMPANY_VAT`, `COMPANY_IBAN`, `EMAIL_BACKEND`. With `DEBUG=false` cookies are secure and HTTPS is enforced.
+optional `DEMO_MODE`, `DEMO_STAFF_PASSWORD`, `DEMO_CUSTOMER_PASSWORD`, `SITE_URL`, `COMPANY_NAME`, `COMPANY_ADDRESS`, `COMPANY_VAT`, `COMPANY_IBAN`, `EMAIL_BACKEND`.
+With `DEBUG=false` cookies are secure and HTTPS is enforced. The app refuses to start in production (`DEBUG=false`) if `data/raw/` exists on the server.
 
 Limits of the free demo: the disk is temporary (generated invoice PDFs disappear on redeploy) and e-mails are printed in the log, not sent.
 

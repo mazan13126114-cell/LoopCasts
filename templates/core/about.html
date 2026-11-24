@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}About - LoopCasts Admin{% endblock %}
+{% block content %}
+<h1>About this project</h1>
+<p>
+  LoopCasts Admin is a university project. It replaces the manual Excel / e-mail / bank-app workflow of a small
+  Belgian company that sells video courses (monthly plan, yearly plan, team licence, single course).
+  The app imports and cleans the company's old files, applies Belgian VAT and invoice-number rules,
+  takes orders on a public form, creates invoice PDFs, matches bank payments and manages customer accounts.
+  Built with Django (Python) and plain HTML templates — no JavaScript frameworks.
+</p>
+<p>
+  <a href="{% url 'order_form' %}">Place an order</a> &nbsp;|&nbsp;
+  {% if user.is_staff %}
+  <a href="/admin/">Admin</a> &nbsp;|&nbsp;
+  <a href="{% url 'dashboard' %}">Dashboard</a>
+  {% else %}
+  <a href="{% url 'login' %}">Staff login</a>
+  {% endif %}
+</p>
+{% endblock %}

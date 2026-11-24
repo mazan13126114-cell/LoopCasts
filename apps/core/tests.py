@@ -76,10 +76,50 @@ def test_health_endpoint_reports_ok_without_data(client):
 def test_demo_mode_banner_and_import_guard(client, settings):
     settings.DEMO_MODE = True
     page = client.get(reverse("order_form"))
-    assert b"all data is fake" in page.content
+    assert b"Demo with fake data" in page.content
     for name in ("import_all", "import_orders"):
         with pytest.raises(CommandError, match="DEMO_MODE"):
             call_command(name, stdout=StringIO())
+
+
+# ------------------------------------------------------------------ 7b demo hardening
+
+@pytest.mark.django_db
+def test_about_page_renders(client):
+    resp = client.get(reverse("about"))
+    assert resp.status_code == 200 and b"LoopCasts" in resp.content
+
+
+@pytest.mark.django_db
+def test_demo_data_creates_demo_users(settings, tmp_path):
+    import os
+    settings.BASE_DIR = tmp_path
+    out = StringIO()
+    os.environ["DEMO_STAFF_PASSWORD"] = "test-staff-pw"
+    try:
+        call_command("demo_data", stdout=out)
+    finally:
+        del os.environ["DEMO_STAFF_PASSWORD"]
+    output = out.getvalue()
+    assert "staff@example.com" in output
+    assert "test-staff-pw" in output
+    assert "customer@example.com" in output
+    from django.contrib.auth import get_user_model
+    User = get_user_model()
+    assert User.objects.filter(username="staff@example.com", is_staff=True).exists()
+    assert User.objects.filter(username="customer@example.com", is_staff=False).exists()
+
+
+def test_startup_refuses_if_raw_data_dir_exists_in_production(settings, tmp_path):
+    """The AppConfig.ready() check rejects boot when data/raw/ exists and DEBUG is false."""
+    raw_dir = tmp_path / "data" / "raw"
+    raw_dir.mkdir(parents=True)
+    settings.BASE_DIR = tmp_path
+    settings.DEBUG = False
+    from apps.core.apps import CoreConfig
+    cfg = CoreConfig("apps.core", __import__("apps.core"))
+    with pytest.raises(RuntimeError, match="STARTUP REFUSED"):
+        cfg.ready()
 
 
 def test_production_settings_are_secure():
