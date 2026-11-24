@@ -18,6 +18,8 @@ class ImportCommand(BaseCommand):
         parser.add_argument("--raw-dir", default=str(settings.RAW_DATA_DIR), help="Folder with the raw files (read only).")
 
     def handle(self, *args, **opts):
+        if settings.DEMO_MODE:
+            raise CommandError("Imports of real files are disabled in DEMO_MODE: the public demo may only contain fake data.")
         run_id = new_run_id()
         try:
             with transaction.atomic():

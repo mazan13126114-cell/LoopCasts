@@ -46,3 +46,5 @@ tr.highlight td { background: #fff3e0; }
 form.inline { display: inline; margin-left: 1rem; }
 button.link { background: none; color: var(--ink); padding: 0; border: 0; font: inherit; cursor: pointer; }
 button.link:hover { background: none; text-decoration: underline; }
+
+.demo-banner { background: #fff3cd; color: #664d03; text-align: center; padding: .4rem 1rem; font-size: .9rem; border-bottom: 1px solid #ffe69c; }

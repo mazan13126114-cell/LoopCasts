@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
 <body>
+  {% if DEMO_MODE %}<div class="demo-banner">Demo site - all data is fake. Do not enter real personal data.</div>{% endif %}
   <header class="site-header">
     <a class="brand" href="/">LoopCasts</a>
     <nav>

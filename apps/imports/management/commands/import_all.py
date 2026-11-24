@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.core.management import call_command
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 ORDER = ["import_courses", "import_orders", "import_invoices", "import_bank", "import_users", "import_newsletter"]
@@ -14,6 +14,8 @@ class Command(BaseCommand):
         parser.add_argument("--raw-dir", default=str(settings.RAW_DATA_DIR))
 
     def handle(self, *args, **opts):
+        if settings.DEMO_MODE:
+            raise CommandError("Imports of real files are disabled in DEMO_MODE: the public demo may only contain fake data.")
         with transaction.atomic():
             for name in ORDER:
                 self.stdout.write(f"== {name}")

@@ -1,0 +1,26 @@
+# Render blueprint: a public DEMO with fake data only. Never put real customer data on this service.
+services:
+  - type: web
+    name: loopcasts-demo
+    runtime: python
+    plan: free
+    buildCommand: "./build.sh"
+    startCommand: "gunicorn config.wsgi:application --log-file -"
+    healthCheckPath: /health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: DEBUG
+        value: "false"
+      - key: DEMO_MODE
+        value: "true"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: loopcasts-db
+          property: connectionString
+
+databases:
+  - name: loopcasts-db
+    plan: free

@@ -61,6 +61,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "apps.core.context.site",
             ],
         },
     },
@@ -110,7 +111,22 @@ REPORTS_DIR = BASE_DIR / "data" / "reports"
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")  # Render terminates HTTPS in front of gunicorn
+    SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", True)
+    SECURE_REDIRECT_EXEMPT = [r"^health/$"]  # the platform health check talks plain HTTP
+    SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", 60 * 60 * 24 * 30))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = "DENY"
+
+# Render sets this variable to the public host name of the service.
+RENDER_HOST = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
+if RENDER_HOST:
+    ALLOWED_HOSTS.append(RENDER_HOST)
+    CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_HOST}")
+
+# DEMO_MODE=true marks a public demo: it shows a banner and must only ever contain fake data.
+DEMO_MODE = env_bool("DEMO_MODE", False)
 
 # Company details printed on invoices (placeholders: set real values in .env, never commit them).
 COMPANY_NAME = os.environ.get("COMPANY_NAME", "LoopCasts")
@@ -121,7 +137,7 @@ COMPANY_IBAN = os.environ.get("COMPANY_IBAN", "BE00 0000 0000 0000")
 # E-mail: the console backend prints messages (including set-password links) in the terminal.
 EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "no-reply@loopcasts.example")
-SITE_URL = os.environ.get("SITE_URL", "http://127.0.0.1:8000")
+SITE_URL = os.environ.get("SITE_URL") or (f"https://{os.environ['RENDER_EXTERNAL_HOSTNAME']}" if os.environ.get("RENDER_EXTERNAL_HOSTNAME") else "http://127.0.0.1:8000")
 
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 24 * 7  # set-password links work for 7 days
 LOGIN_URL = "login"

@@ -3,8 +3,10 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 
 from apps.billing import views as billing_views
+from apps.core import views as core_views
 
 urlpatterns = [
+    path("health/", core_views.health, name="health"),
     path("admin/", admin.site.urls),
     path("order/", include("apps.orders.urls")),
     path("accounts/", include("apps.accounts.urls")),

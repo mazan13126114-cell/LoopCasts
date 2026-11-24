@@ -349,7 +349,7 @@ flowchart LR
 - **Demo**: `python manage.py expire_accounts --dry-run --as-of 2026-06-30`, `python manage.py renewal_list --dry-run --as-of 2026-06-30`, then log in as a customer (set a password with the link printed in the console) and open /accounts/.
 
 ### Step 4f - `demo_data` (fake data for the public demo)
-- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **Date / commit**: 2026-11-24 / 8ff4aa2
 - **What I did and why**: A command that fills an empty database with invented data that has the same volumes and the same problems as the real data: 1941 customers, 1007 orders, 1554 invoices
   (206 paid / 6 paid with wrong amount / 70 open in the yearly series, two duplicate numbers, three gaps), 1450 bank payments, 1961 accounts (123 active past their end date, 53 expiring),
   60 courses, 599 videos (3 public), and a newsletter list with unsubscribed people who are still being mailed. It also writes a small fake bank file to try the /bank/upload page.
@@ -365,6 +365,25 @@ flowchart LR
 - **Likely teacher questions**: (1) Why not anonymise the real data? It can be re-identified from dates, amounts and companies. (2) Why example.com? These domains are reserved by the internet standards and never deliver mail.
   (3) How do you know the demo has the same shape? The dashboard shows the same numbers (123 overdue accounts, 3 public videos, 7 mailed unsubscribers, gaps and duplicates).
 - **Demo**: on an empty database: `python manage.py demo_data`, then open /dashboard/?as_of=2026-06-30 and upload `data/demo/kbc_demo_upload.csv` at /bank/upload/ (9 matched, 2 uncertain, 2 unmatched).
+
+### Step 5 - Deployment readiness
+- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **What I did and why**: Prepared the app to run on Render as a public demo with fake data only: settings from environment variables, secure cookies and HTTPS when `DEBUG=false`, WhiteNoise for the CSS,
+  gunicorn, a `/health/` URL, `render.yaml` (web service plus Postgres), `build.sh` (install, collectstatic, migrate, load and verify the fake data), a "Demo - all data is fake" banner and a
+  full README. Why: the project must be shown online, but the real customer data may never leave the company.
+- **Files**: `config/settings.py`, `apps/core/views.py` (`/health/`), `apps/core/context.py` (demo banner), `build.sh`, `Procfile`, `render.yaml`, `README.md`, guards in the import commands, tests in `apps/core/tests.py`.
+- **How it works**: with `DEBUG=false` the app refuses to start without a `SECRET_KEY`, forces HTTPS, sets secure cookies and HSTS. Render's host name is added to the allowed hosts automatically.
+  `DEMO_MODE=true` shows the banner and makes every import command refuse to run. `build.sh` loads fake data into an empty database and then runs `demo_data --verify`; if any address or bank account
+  is not fake the deploy fails. The raw data is not in the repository tree (it is git-ignored), so the build cannot even see it.
+- **Decisions and alternatives**: Render blueprint instead of a manual setup, so the deployment is reproducible and reviewable in git. SQLite is not used in production because the free web disk is temporary:
+  Postgres through `DATABASE_URL`. WeasyPrint was avoided for PDFs (system libraries).
+- **Problems met**: `gunicorn` does not run on Windows, so local use is `runserver`; production-like checks (`collectstatic` with the manifest storage, `check --deploy`) were run locally instead. The only remaining
+  warning is HSTS preload, which is intentionally not enabled.
+- **How to say this to the teacher**: "The same code runs on my laptop and on Render; the differences come from environment variables. The public site is filled by a script with invented data and a
+  verification step stops the deploy if anything real slips in."
+- **Likely teacher questions**: (1) Why a health URL? The host restarts the app when it stops answering. (2) How do you know no real data is online? The data folder is not in git, imports are blocked in demo mode, and `demo_data --verify` runs at every deploy.
+  (3) Why Postgres online but SQLite locally? SQLite is simplest for a student laptop; Postgres handles real concurrent users and the row locks for invoice numbers.
+- **Demo**: follow README section 6; open `<service-url>/health/` and `<service-url>/dashboard/?as_of=2026-06-30` after logging in as staff.
 
 ## Data cleaning findings
 
@@ -409,6 +428,6 @@ run the tests and decide what to keep. The assistant is told never to read the p
 
 - The first commit contains raw data in git history (see Step 0).
 - Monthly invoices cannot be VAT-checked (customers without country).
-- Next: Step 5, deployment readiness.
+- Next: final review against the acceptance checks.
 
 

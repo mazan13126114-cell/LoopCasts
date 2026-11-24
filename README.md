@@ -1,31 +1,102 @@
 # LoopCasts Admin
 
-A small Django web app that replaces the manual Excel/e-mail admin of LoopCasts, a Belgian company that sells video courses
-(monthly, yearly, team licence, single course). University project.
+A small Django web app (plain HTML templates, one CSS file) that replaces the manual Excel / e-mail / bank-app admin of
+LoopCasts, a Belgian company that sells video courses (monthly, yearly, team licence, single course). University project.
 
-## Setup (Windows PowerShell)
+What it does: imports and cleans the old files into one database, applies the VAT / invoice-number / payment-reference rules,
+takes orders on a public form, creates invoices (PDF), matches bank payments to invoices, activates and expires accounts, and shows
+a staff dashboard of everything that needs attention. Read `PROJECT_LOG.md` for the story, the decisions and how to demo each step.
+
+## 1. Setup on Windows (PowerShell)
 
 ```powershell
+git clone https://github.com/<your-account>/LoopCasts.git
+cd LoopCasts
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1          # if scripts are blocked: Set-ExecutionPolicy -Scope Process RemoteSigned
 pip install -r requirements.txt
-copy .env.example .env        # then edit SECRET_KEY
-python manage.py migrate
+copy .env.example .env                 # then open .env and set a long random SECRET_KEY
+python manage.py migrate               # also creates the 4 products (15 / 149 / 599 / 39 EUR)
 python manage.py createsuperuser
 python manage.py runserver
 ```
 
-## Private data
+Open http://127.0.0.1:8000/ (order form), http://127.0.0.1:8000/admin/ (admin), http://127.0.0.1:8000/dashboard/ (staff dashboard).
+No system libraries are needed (PDFs use ReportLab, not WeasyPrint). `gunicorn` only runs on Linux (Render); locally use `runserver`.
 
-Put the company's raw files in `data/raw/` (same folder layout as the Dropbox copy: `ADMIN`, `ADMIN (new)`, `Courses`,
-`Marketing`, `Mail exports`, `Website`). This folder is git-ignored and must never be committed or deployed.
-Never open or import `ADMIN/paswoorden.xlsx`.
+Run the checks: `python manage.py check` and `pytest`.
 
-## Tests
+## 2. Put the raw data in `data/raw/`
 
-```powershell
-pytest
-python manage.py check
+The company's files are private. Copy the Dropbox export into `data/raw/` with this layout (the folder is git-ignored, never commit or deploy it):
+
+```
+data/raw/
+  ADMIN/orders 2025.xlsx
+  ADMIN (new)/orders 2026.xlsx, Facturen 2026.xlsx, bank/KBC export 2026-01-01 to 2026-06-30.csv
+  ADMIN (new)/orders 2026 (Lotte's conflicted copy 2026-03-12).xlsx      (compared, never imported)
+  Courses/course catalogue.xlsx, vimeo export 2026-06-30.csv
+  Website/users table export 2026-06-30.sql
+  Marketing/newsletter list MASTER.xlsx
+  Mail exports/yasmine-inbox (unsubscribe replies)/*.eml
 ```
 
-More sections (imports, fake data, deployment on Render) are added as the project grows. See `PROJECT_LOG.md`.
+`ADMIN/paswoorden.xlsx` (a passwords file) is never opened or imported by this project.
+
+## 3. Import and clean
+
+```powershell
+python manage.py import_all --dry-run     # does everything, then rolls back: safe to try
+python manage.py import_all               # idempotent: run it twice, nothing is duplicated
+python manage.py cleaning_report          # writes data/reports/cleaning_report.md (counts only)
+```
+
+Single imports: `import_courses`, `import_orders`, `import_invoices`, `import_bank`, `import_users`, `import_newsletter` (all accept `--dry-run`).
+Everything that cannot be cleaned automatically is stored in the `ImportIssue` table (admin: Imports > Import issues). Raw files are only read.
+Old passwords are never imported: imported members get an unusable password and must use a set-password link.
+
+## 4. Daily work
+
+| What | Where |
+|---|---|
+| Orders: select, then action "Create invoice" / "Mark as paid" | `/admin/orders/order/` |
+| Upload the KBC bank CSV, review matches, confirm | `/bank/upload/` |
+| Dashboard (add `?as_of=2026-06-30` for the 2026 data) | `/dashboard/` |
+| Switch off expired accounts | `python manage.py expire_accounts --dry-run`, then without `--dry-run` |
+| List of renewals due in 30 days (`data/reports/renewal_list.csv`) | `python manage.py renewal_list` |
+| Customer area (status, invoices) | `/accounts/` |
+
+E-mails are printed in the console (console e-mail backend), including the one-time set-password link.
+
+## 5. Fake data for demos
+
+```powershell
+python manage.py demo_data              # only into an empty database
+python manage.py demo_data --reset      # DELETES the app data first, then loads fake data
+python manage.py demo_data --verify     # exits with an error if anything in the database is not fake
+```
+
+It creates data with the same volumes and the same problems as the real data (1941 customers, 1007 orders, 1554 invoices, 1450 payments, 1961 accounts,
+60 courses, 599 videos, 5964 newsletter contacts), all with `example.com/.org/.net` addresses, and writes `data/demo/kbc_demo_upload.csv` to try the bank upload.
+
+## 6. Deploy the demo on Render (fake data only)
+
+The public site must only contain fake data. The raw data is not in the repository (git-ignored) and `DEMO_MODE=true` blocks the import commands.
+
+1. Push this repository to GitHub (done).
+2. In Render choose **New > Blueprint** and select the repository. `render.yaml` creates a free web service and a free Postgres database and sets
+   `DEBUG=false`, `DEMO_MODE=true`, a generated `SECRET_KEY` and `DATABASE_URL`.
+3. `build.sh` installs, runs `collectstatic` and `migrate`, loads the fake data into the empty database and runs `demo_data --verify` (the deploy fails if anything is not fake).
+4. Open the service URL. `/health/` answers `{"status": "ok"}` and is used as the health check.
+5. Create a staff login: in the Render shell run `python manage.py createsuperuser`.
+
+Environment variables: `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `DATABASE_URL`, `CSRF_TRUSTED_ORIGINS` (Render adds its own host automatically via `RENDER_EXTERNAL_HOSTNAME`),
+optional `DEMO_MODE`, `SITE_URL`, `COMPANY_NAME`, `COMPANY_ADDRESS`, `COMPANY_VAT`, `COMPANY_IBAN`, `EMAIL_BACKEND`. With `DEBUG=false` cookies are secure and HTTPS is enforced.
+
+Limits of the free demo: the disk is temporary (generated invoice PDFs disappear on redeploy) and e-mails are printed in the log, not sent.
+
+## 7. Security notes
+
+- Never commit `.env`, `data/raw/`, `data/reports/`, databases or generated PDFs (all in `.gitignore`).
+- The very first commit of this repository (made before this project's code) contains the raw company files, including a passwords file. History was not rewritten.
+  Treat those passwords as exposed and change them. See `PROJECT_LOG.md`, Step 0.

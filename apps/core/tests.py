@@ -55,3 +55,43 @@ def test_demo_verify_detects_a_real_looking_address():
     Customer.objects.create(email="someone@gmail.com")
     with pytest.raises(CommandError, match="NOT demo-only"):
         call_command("demo_data", "--verify", stdout=StringIO())
+
+
+# ------------------------------------------------------------------ 5 deployment readiness
+
+import os  # noqa: E402
+import subprocess  # noqa: E402
+import sys  # noqa: E402
+
+from django.urls import reverse  # noqa: E402
+
+
+@pytest.mark.django_db
+def test_health_endpoint_reports_ok_without_data(client):
+    resp = client.get(reverse("health"))
+    assert resp.status_code == 200 and resp.json() == {"status": "ok"}
+
+
+@pytest.mark.django_db
+def test_demo_mode_banner_and_import_guard(client, settings):
+    settings.DEMO_MODE = True
+    page = client.get(reverse("order_form"))
+    assert b"all data is fake" in page.content
+    for name in ("import_all", "import_orders"):
+        with pytest.raises(CommandError, match="DEMO_MODE"):
+            call_command(name, stdout=StringIO())
+
+
+def test_production_settings_are_secure():
+    """Start a fresh interpreter with DEBUG=false (settings are read at start-up)."""
+    code = (
+        "import os; os.environ['DJANGO_SETTINGS_MODULE']='config.settings'; os.environ['DEBUG']='false'; os.environ['SECRET_KEY']='x'*60;"
+        "os.environ['RENDER_EXTERNAL_HOSTNAME']='demo.onrender.com'; os.environ['DATABASE_URL']='sqlite://:memory:';"
+        "from django.conf import settings as s;"
+        "assert s.SESSION_COOKIE_SECURE and s.CSRF_COOKIE_SECURE and s.SECURE_SSL_REDIRECT and not s.DEBUG;"
+        "assert 'demo.onrender.com' in s.ALLOWED_HOSTS and 'https://demo.onrender.com' in s.CSRF_TRUSTED_ORIGINS;"
+        "print('ok')"
+    )
+    env = {k: v for k, v in os.environ.items() if k not in ("SECRET_KEY", "DEBUG", "DATABASE_URL")}
+    ok = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=str(settings.BASE_DIR), env=env)
+    assert ok.stdout.strip() == "ok", ok.stderr
