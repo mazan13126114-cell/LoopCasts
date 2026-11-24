@@ -315,7 +315,7 @@ flowchart LR
 - **Demo**: log in as staff, open /bank/upload/, upload the CSV of the fake demo data, look at the three groups, click "Confirm all matched", then check the invoice list in /admin/billing/invoice/.
 
 ### Step 4d - Staff dashboard (/dashboard)
-- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **Date / commit**: 2026-11-24 / dbcff2d
 - **What I did and why**: One page for staff with the seven things the company never saw together: open invoices (total and count, those older than 30 days highlighted),
   accounts expiring in 30 days, active accounts past their end date, public Vimeo videos, unsubscribed contacts that are still on the send list, and invoice number gaps and duplicates.
   Why: each of these was a silent problem in the Excel/Vimeo/website world (lost revenue, free access, privacy and legal risk).
@@ -330,6 +330,23 @@ flowchart LR
   videos that anyone can watch and people we should not mail."
 - **Likely teacher questions**: (1) Why only staff? It shows customer data. (2) Why an `as_of` date? The data is from June 2026, so "today" would show everything as overdue. (3) How do you count duplicates? The same invoice number appearing more than once.
 - **Demo**: log in as staff and open /dashboard/?as_of=2026-06-30.
+
+### Step 4e - `expire_accounts`, `renewal_list` and the customer area
+- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **What I did and why**: Two commands, both with `--dry-run`: `expire_accounts` switches off active accounts whose end date has passed, and `renewal_list` writes the list of accounts that end in
+  the next 30 days and were not renewed yet. For customers there is now a login, the set-password page (from 4b) and a page "My account" with their subscription status and invoices (PDF download).
+  Why: on the real data 123 accounts are still active after their end date (free access) and 53 are about to end (a chance to ask for a renewal).
+- **Files**: `apps/accounts/services.py` (`expire_accounts`, `renewal_candidates`), `apps/accounts/management/commands/expire_accounts.py` and `renewal_list.py`,
+  `apps/accounts/views.py` and `urls.py`, `templates/customer/home.html`, navigation in `templates/base.html`, tests in `apps/accounts/tests.py`.
+- **How it works**: `expire_accounts --dry-run` only counts. `renewal_list` skips an account if the same customer has another active account of the same product with a later end date, and writes
+  `data/reports/renewal_list.csv` (git-ignored); the console only shows counts. Both accept `--as-of 2026-06-30` to run "as if" on another day. In the customer area a person sees only their own accounts and invoices;
+  trying another person's invoice number returns "not found". Logging out is a POST request (protection against forced logout).
+- **Decisions and alternatives**: Expiring does not delete anything, it only sets `active = False`, so it can be undone. Single courses have no end date, so they never expire (see 4b).
+  The renewal list is a CSV because the company e-mails renewals by hand today; automatic reminder e-mails are a next step.
+- **Problems met**: none. Dry run on the 2026 data as of 30/06/2026: 123 accounts would be deactivated; 53 renewals due (33 yearly, 20 team).
+- **How to say this to the teacher**: "Expiring is automated and safe: you can first see how many accounts would change. Customers get a simple page with their status and invoices and can never see someone else's."
+- **Likely teacher questions**: (1) Why `--dry-run`? To see the effect before changing 123 accounts. (2) Why 404 instead of 403 for other people's invoices? It does not confirm that the invoice exists. (3) How would this run every night? A scheduled job calling `expire_accounts` (Render cron).
+- **Demo**: `python manage.py expire_accounts --dry-run --as-of 2026-06-30`, `python manage.py renewal_list --dry-run --as-of 2026-06-30`, then log in as a customer (set a password with the link printed in the console) and open /accounts/.
 
 ## Data cleaning findings
 
@@ -374,6 +391,6 @@ run the tests and decide what to keep. The assistant is told never to read the p
 
 - The first commit contains raw data in git history (see Step 0).
 - Monthly invoices cannot be VAT-checked (customers without country).
-- Next: Step 4e, expire_accounts, renewal_list and the customer area.
+- Next: Step 4f, demo_data (fake data for the public demo).
 
 

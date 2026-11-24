@@ -1,5 +1,5 @@
 """Activating accounts after payment, and the one-time set-password link."""
-from datetime import date
+from datetime import date, timedelta
 
 from dateutil.relativedelta import relativedelta
 from django.conf import settings
@@ -75,3 +75,27 @@ def activate_account(order, start=None, notify=True):
     if notify and account.must_reset_password:
         send_set_password_email(customer)
     return account
+
+
+def expire_accounts(today, dry_run=False):
+    """Switch off active accounts whose end date is before `today`. Returns the number of accounts affected."""
+    qs = Account.objects.filter(active=True, end_date__lt=today)
+    n = qs.count()
+    if not dry_run:
+        qs.update(active=False)
+    return n
+
+
+def renewal_candidates(today, days=30):
+    """Active accounts that end within `days` days and were not renewed yet.
+
+    Not renewed = no other active account of the same product with a later end date.
+    Single courses have no end date, so they never appear here.
+    """
+    soon = Account.objects.filter(
+        active=True, end_date__gte=today, end_date__lte=today + timedelta(days=days)
+    ).select_related("customer", "product")
+    return [
+        acc for acc in soon.order_by("end_date")
+        if not Account.objects.filter(customer=acc.customer, product=acc.product, active=True, end_date__gt=acc.end_date).exists()
+    ]

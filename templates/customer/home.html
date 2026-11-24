@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}My account - LoopCasts{% endblock %}
+{% block content %}
+<h1>My account</h1>
+{% if not customer %}
+  <p class="note">This login is not linked to a customer record (for example a staff login).</p>
+{% else %}
+  <p class="muted">Signed in as {{ customer.email }}.</p>
+
+  <h2>My subscription</h2>
+  <table class="table">
+    <thead><tr><th>Product</th><th>Start</th><th>End</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for row in accounts %}
+      <tr>
+        <td>{{ row.account.product|default:"-" }}</td>
+        <td>{{ row.account.start_date|date:"d/m/Y"|default:"-" }}</td>
+        <td>{{ row.account.end_date|date:"d/m/Y"|default:"-" }}</td>
+        <td><span class="badge {{ row.css }}">{{ row.label }}</span></td>
+      </tr>
+    {% empty %}<tr><td colspan="4">You have no subscription yet. <a href="{% url 'order_form' %}">Order one</a>.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+
+  <h2>My invoices</h2>
+  <table class="table">
+    <thead><tr><th>Number</th><th>Date</th><th class="num">Total</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for inv in invoices %}
+      <tr>
+        <td>{{ inv.number }}</td><td>{{ inv.issue_date|date:"d/m/Y" }}</td><td class="num">&euro; {{ inv.total }}</td>
+        <td><span class="badge {% if inv.status == 'paid' %}ok{% elif inv.status == 'open' %}warn{% else %}bad{% endif %}">{{ inv.get_status_display }}</span></td>
+        <td>{% if inv.pdf %}<a href="{% url 'invoice_pdf' inv.pk %}">PDF</a>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="5">No invoices yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+{% endif %}
+{% endblock %}

@@ -42,3 +42,7 @@ tr.highlight td { background: #fff3e0; }
 .stat .value { font-size: 1.8rem; font-weight: 700; }
 .stat.warn { border-color: #f3d6a4; background: #fffaf0; }
 .stat.bad { border-color: #f5c2be; background: #fff6f5; }
+
+form.inline { display: inline; margin-left: 1rem; }
+button.link { background: none; color: var(--ink); padding: 0; border: 0; font: inherit; cursor: pointer; }
+button.link:hover { background: none; text-decoration: underline; }
