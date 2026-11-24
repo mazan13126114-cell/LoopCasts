@@ -1,5 +1,6 @@
 import json
 import os
+import secrets
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -9,14 +10,43 @@ from apps.core.demo import DemoBuilder
 
 DEMO_STAFF_EMAIL = "staff@example.com"
 DEMO_CUSTOMER_EMAIL = "customer@example.com"
+MIN_PROD_PASSWORD_LEN = 12
+RANDOM_PASSWORD_LEN = 20
+
+
+def _make_or_get_password(env_var, label, production, stdout):
+    """Return the password to use. Generates a random one if the env var is absent.
+    In production, refuses to proceed for the staff account if the env var is missing."""
+    pw = os.environ.get(env_var)
+    if pw:
+        if production and len(pw) < MIN_PROD_PASSWORD_LEN:
+            raise CommandError(
+                f"{env_var} is set but only {len(pw)} characters long. "
+                f"Production requires at least {MIN_PROD_PASSWORD_LEN} characters."
+            )
+        return pw, False  # (password, was_generated)
+    if production and label == "staff":
+        raise CommandError(
+            f"DEMO_STAFF_PASSWORD must be set (at least {MIN_PROD_PASSWORD_LEN} characters) "
+            "when running in production (DEBUG=false). "
+            "Set the env var in your hosting dashboard before deploying."
+        )
+    # Development / local: generate a random password and print it once.
+    pw = secrets.token_urlsafe(RANDOM_PASSWORD_LEN)
+    return pw, True  # (password, was_generated)
 
 
 def create_demo_users(stdout):
     User = get_user_model()
-    staff_pw = os.environ.get("DEMO_STAFF_PASSWORD", "demo-staff-change-me")
-    customer_pw = os.environ.get("DEMO_CUSTOMER_PASSWORD", "demo-customer-change-me")
+    # Check the raw env var: pytest-django sets settings.DEBUG=False for all tests even when
+    # the env has DEBUG=true (or unset), so reading the env var directly gives the right answer.
+    raw_debug = os.environ.get("DEBUG", "true").strip().lower()
+    production = raw_debug not in ("1", "true", "yes", "on")
 
-    staff, created = User.objects.update_or_create(
+    staff_pw, staff_gen = _make_or_get_password("DEMO_STAFF_PASSWORD", "staff", production, stdout)
+    customer_pw, cust_gen = _make_or_get_password("DEMO_CUSTOMER_PASSWORD", "customer", production, stdout)
+
+    staff, _ = User.objects.update_or_create(
         username=DEMO_STAFF_EMAIL,
         defaults={"email": DEMO_STAFF_EMAIL, "is_staff": True, "is_active": True},
     )
@@ -31,10 +61,16 @@ def create_demo_users(stdout):
     customer.save()
 
     stdout.write("")
-    stdout.write("Demo login credentials (printed once; not stored in the repository):")
-    stdout.write(f"  Staff:    {DEMO_STAFF_EMAIL}  password: {staff_pw}")
-    stdout.write(f"  Customer: {DEMO_CUSTOMER_EMAIL}  password: {customer_pw}")
-    stdout.write("Set DEMO_STAFF_PASSWORD and DEMO_CUSTOMER_PASSWORD env vars to change them.")
+    stdout.write("Demo login credentials (printed here once; never stored in the repository or a file):")
+    if staff_gen:
+        stdout.write(f"  Staff (generated):    {DEMO_STAFF_EMAIL}  password: {staff_pw}")
+    else:
+        stdout.write(f"  Staff (from env var): {DEMO_STAFF_EMAIL}  password: set via DEMO_STAFF_PASSWORD")
+    if cust_gen:
+        stdout.write(f"  Customer (generated): {DEMO_CUSTOMER_EMAIL}  password: {customer_pw}")
+    else:
+        stdout.write(f"  Customer (from env):  {DEMO_CUSTOMER_EMAIL}  password: set via DEMO_CUSTOMER_PASSWORD")
+    stdout.write("Treat this output as private: Render build logs are accessible to collaborators.")
     stdout.write("")
 
 

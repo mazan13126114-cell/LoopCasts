@@ -464,8 +464,15 @@ def test_discount_in_remark_is_found_through_the_discount_table(tmp_path):
         ["08/01/2025", "D", "d@example.com", "", "", "BE", "Yearly subscription", 149, "2025-0004", "abf-ish text"],  # 'bf' inside a word is not a code
     ])
     run_orders(tmp_path)
-    codes = dict(Order.objects.values_list("customer__email", "discount_code"))
+    # Imports now set discount_code_claimed (not discount_code); discount_code stays blank for imports.
+    codes = dict(Order.objects.values_list("customer__email", "discount_code_claimed"))
     assert codes == {"a@example.com": "BLACKFRIDAY", "b@example.com": "WELCOME10", "c@example.com": "", "d@example.com": ""}
+    # All claimed orders get claimed_unverified status; discount_amount stays null until invoice cross-check.
+    statuses = dict(Order.objects.values_list("customer__email", "discount_status"))
+    assert statuses["a@example.com"] == "claimed_unverified"
+    assert statuses["b@example.com"] == "claimed_unverified"
+    assert statuses["c@example.com"] == "none"
+    assert Order.objects.filter(customer__email="a@example.com").first().discount_amount is None
 
 
 # ------------------------------------------------------------------ 6b columns by header name

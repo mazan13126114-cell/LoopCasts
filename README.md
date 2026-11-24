@@ -99,10 +99,11 @@ The public site must only contain fake data. The raw data is not in the reposito
 3. `build.sh` installs, runs `collectstatic` and `migrate`, loads fake data (`demo_data`) and verifies it (`demo_data --verify`).
    The deploy fails if the database contains non-fake data or if `data/raw/` is present on the server.
 4. Open the service URL. `/health/` answers `{"status": "ok"}` and `/about/` describes the project.
-5. The `demo_data` command creates two demo logins and prints them to the build log once:
-   - Staff: `staff@example.com` (password from env var `DEMO_STAFF_PASSWORD`, default `demo-staff-change-me`)
-   - Customer: `customer@example.com` (password from env var `DEMO_CUSTOMER_PASSWORD`)
-   Set `DEMO_STAFF_PASSWORD` and `DEMO_CUSTOMER_PASSWORD` as environment variables in Render to use strong passwords.
+5. The `demo_data` command creates two demo logins and prints the credentials **once** to the build log.
+   - Staff: `staff@example.com` — password from env var `DEMO_STAFF_PASSWORD` (required in production, min 12 characters). If not set locally a random password is generated and printed.
+   - Customer: `customer@example.com` — password from `DEMO_CUSTOMER_PASSWORD` (optional; random if absent).
+   Set both as Render environment variables before deploying. **Treat the build log as private**: it is visible to any collaborator with Render access.
+   In production (`DEBUG=false`) the staff user is not created if `DEMO_STAFF_PASSWORD` is missing — the build fails instead of creating an account with an unknown password.
 
 Environment variables: `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `DATABASE_URL`, `CSRF_TRUSTED_ORIGINS` (Render adds its own host automatically via `RENDER_EXTERNAL_HOSTNAME`),
 optional `DEMO_MODE`, `DEMO_STAFF_PASSWORD`, `DEMO_CUSTOMER_PASSWORD`, `SITE_URL`, `COMPANY_NAME`, `COMPANY_ADDRESS`, `COMPANY_VAT`, `COMPANY_IBAN`, `EMAIL_BACKEND`.

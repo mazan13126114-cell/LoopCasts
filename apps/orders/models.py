@@ -69,11 +69,22 @@ class Order(models.Model):
     order_date = models.DateField()
     country = models.CharField(max_length=2, blank=True)
     price_excl = models.DecimalField(max_digits=10, decimal_places=2)
-    discount_code = models.CharField(max_length=50, blank=True)
+    discount_code = models.CharField(max_length=50, blank=True,
+                                     help_text="Validated and applied code (web orders). Empty for imports.")
     discount_percentage = models.DecimalField(max_digits=5, decimal_places=2, default=0,
-                                              help_text="Percentage discounted, e.g. 30.00. 0 means no discount.")
-    discount_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0,
-                                          help_text="Amount subtracted from the list price (list_price - price_excl).")
+                                              help_text="Percentage applied (web). 0 means no discount.")
+    discount_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True,
+                                          help_text="Confirmed saving (list_price - price_excl). Null means unverified.")
+    discount_code_claimed = models.CharField(max_length=50, blank=True,
+                                             help_text="Code found in the remark of an imported order (not validated).")
+    discount_percentage_claimed = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True,
+                                                      help_text="Percentage from the remark or the Discount table (import only, not verified).")
+    DISCOUNT_STATUS_CHOICES = [
+        ("none", "No discount"),
+        ("applied_known", "Applied and confirmed"),
+        ("claimed_unverified", "Claimed in remark, not yet verified"),
+    ]
+    discount_status = models.CharField(max_length=20, choices=DISCOUNT_STATUS_CHOICES, default="none")
     vat_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0)
     vat_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     total = models.DecimalField(max_digits=10, decimal_places=2)

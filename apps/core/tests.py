@@ -102,7 +102,7 @@ def test_demo_data_creates_demo_users(settings, tmp_path):
         del os.environ["DEMO_STAFF_PASSWORD"]
     output = out.getvalue()
     assert "staff@example.com" in output
-    assert "test-staff-pw" in output
+    assert "DEMO_STAFF_PASSWORD" in output  # env-supplied password is not echoed; label is printed instead
     assert "customer@example.com" in output
     from django.contrib.auth import get_user_model
     User = get_user_model()

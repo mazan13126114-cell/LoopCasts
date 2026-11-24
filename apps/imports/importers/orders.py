@@ -21,6 +21,13 @@ from ..common import (
 SOURCES = [("ADMIN/orders 2025.xlsx", 2025), ("ADMIN (new)/orders 2026.xlsx", 2026)]
 CONFLICT_COPY = "ADMIN (new)/orders 2026 (Lotte's conflicted copy 2026-03-12).xlsx"
 INVOICE_RE = re.compile(r"^\d{4}-\d{4}$")
+_PCT_IN_REMARK = re.compile(r"-\s*(\d+(?:\.\d+)?)\s*%")
+
+
+def pct_from_remark(text):
+    """Extract a percentage like '-30%' from a remark string, or None."""
+    m = _PCT_IN_REMARK.search(str(text or ""))
+    return Decimal(m.group(1)) if m else None
 
 
 ORDER_COLUMNS = ["date", "name", "email", "company", "vat_number", "country", "product", "price_excl", "invoice_nr", "remark"]
@@ -177,20 +184,26 @@ def import_file(rel_path, year, raw_dir, run_id, matcher, stats):
                 problem_counts[text] += 1
 
         vat = calculate_vat(row["price"], row["country"], row["vat"], is_company=bool(row["company"]))
-        discount_code = find_discount_in_text(row["remark"], discounts)
-        # Record the discount amount: price difference from list price when a discount code is found.
-        list_price = product.price_excl
-        disc_amount = max(list_price - row["price"], Decimal("0.00")) if discount_code else Decimal("0.00")
-        disc_obj = next((d for d in discounts if d.code == discount_code), None)
-        disc_pct = disc_obj.percentage if disc_obj else Decimal("0.00")
-        if discount_code:
+        discount_code_found = find_discount_in_text(row["remark"], discounts)
+        disc_obj = next((d for d in discounts if d.code == discount_code_found), None)
+        # The spreadsheet stores the LIST price even for discounted orders.
+        # We record what the remark claims; the actual saving is verified against the invoice register later.
+        if discount_code_found:
+            disc_pct_claimed = disc_obj.percentage if disc_obj else pct_from_remark(row["remark"])
             seen["with_discount"] = seen.get("with_discount", 0) + 1
+            if discount_code_found == "STUDENT":
+                seen["student_discount_mentioned"] = seen.get("student_discount_mentioned", 0) + 1
+        else:
+            disc_pct_claimed = None
         _, created = Order.objects.update_or_create(
             legacy_reference=f"orders{year}:{rownum}",
             defaults=dict(
                 customer=customer, product=product, course=course, order_date=row["date"], country=row["country"],
-                price_excl=vat.price_excl, discount_code=discount_code,
-                discount_amount=disc_amount, discount_percentage=disc_pct,
+                price_excl=vat.price_excl,
+                discount_code="", discount_percentage=Decimal("0.00"), discount_amount=None,
+                discount_code_claimed=discount_code_found,
+                discount_percentage_claimed=disc_pct_claimed,
+                discount_status="claimed_unverified" if discount_code_found else "none",
                 vat_rate=vat.vat_rate, vat_amount=vat.vat_amount,
                 total=vat.total, reverse_charge=vat.reverse_charge, source="import", remark=row["remark"],
                 invoice_nr=row["invoice_nr"], status="invoiced" if row["invoice_nr"] else "pending",
@@ -231,7 +244,8 @@ def run(raw_dir, run_id):
     for rel, year in SOURCES:
         import_file(rel, year, raw_dir, run_id, matcher, stats)
     stats["problems"] = dict(stats["problems"])
-    stats["orders_with_discount"] = sum(f.get("with_discount", 0) for f in stats["files"].values())
+    stats["orders_with_discount_claimed"] = sum(f.get("with_discount", 0) for f in stats["files"].values())
+    stats["student_discount_mentioned"] = sum(f.get("student_discount_mentioned", 0) for f in stats["files"].values())
     stats["orders_price_differs_from_list"] = stats["problems"].get("price differs from list price (info)", 0)
     stats["conflict_copy_not_imported"] = conflict_copy_diff(raw_dir)
     stats["orders_total"] = Order.objects.filter(source="import").count()

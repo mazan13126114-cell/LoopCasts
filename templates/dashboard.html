@@ -12,6 +12,7 @@
   <div class="stat {% if public_video_count %}bad{% endif %}"><div class="value">{{ public_video_count }}</div>Vimeo videos that are public</div>
   <div class="stat {% if unsub_count %}warn{% endif %}"><div class="value">{{ unsub_count }}</div>Unsubscribed contacts still on the send list</div>
   <div class="stat {% if gaps or duplicates %}bad{% endif %}"><div class="value">{{ gaps|length }} / {{ duplicates|length }}</div>Invoice number gaps / duplicates</div>
+  <div class="stat {% if unverified_discount_count %}warn{% endif %}"><div class="value">{{ unverified_discount_count }}</div>Discounts claimed but not verifiable</div>
 </div>
 
 <h2>Invoice numbers</h2>

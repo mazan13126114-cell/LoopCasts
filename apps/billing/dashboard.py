@@ -7,6 +7,7 @@ from django.db.models import Count, Sum
 from apps.accounts.models import Account
 from apps.courses.models import Video
 from apps.marketing.models import NewsletterContact
+from apps.orders.models import Order
 
 from .models import Invoice
 from .numbering import NUMBER_RE, find_gaps_and_duplicates
@@ -29,8 +30,11 @@ def collect(as_of):
     regular = [n for n in numbers if NUMBER_RE.match(n)]
     gaps, duplicates = find_gaps_and_duplicates(regular)
 
+    unverified_discounts = Order.objects.filter(discount_status="claimed_unverified").count()
+
     return {
         "as_of": as_of,
+        "unverified_discount_count": unverified_discounts,
         "open_total": agg["total"] or Decimal("0.00"),
         "open_count": agg["n"],
         "old_total": old_agg["total"] or Decimal("0.00"),

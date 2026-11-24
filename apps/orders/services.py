@@ -58,11 +58,14 @@ def create_pending_order(data):
             setattr(customer, field, value)
     customer.save()
 
+    has_discount = bool(code)
     return Order.objects.create(
         customer=customer, product=data["product"],
         course=data.get("course") if data["product"].code == "single" else None,
         order_date=timezone.localdate(), country=data["country"], price_excl=result.price_excl,
-        discount_code=code, discount_amount=disc_amount, discount_percentage=disc_pct,
+        discount_code=code, discount_amount=disc_amount if has_discount else None,
+        discount_percentage=disc_pct,
+        discount_status="applied_known" if has_discount else "none",
         vat_rate=result.vat_rate, vat_amount=result.vat_amount, total=result.total, reverse_charge=result.reverse_charge,
         status="pending", source="web", remark="company order" if is_company else "",
     )

@@ -143,6 +143,33 @@ def import_sheet(ws, sheet_name, run_id, log, stats):
         stats["missing_invoice_numbers"] = gaps
 
 
+def verify_claimed_discounts():
+    """For claimed_unverified orders that have an invoice in the register, confirm the discount when the
+    invoice amount_excl differs from the product list price.  Returns count of orders now set to applied_known."""
+    orders = (
+        Order.objects.filter(discount_status="claimed_unverified")
+        .exclude(invoice_nr="")
+        .select_related("product")
+    )
+    inv_map = {
+        inv.number: inv
+        for inv in Invoice.objects.filter(number__in=orders.values_list("invoice_nr", flat=True))
+    }
+    verified = 0
+    for order in orders:
+        inv = inv_map.get(order.invoice_nr)
+        if inv is None:
+            continue
+        list_price = order.product.price_excl
+        disc_amount = list_price - inv.amount_excl
+        if disc_amount > 0:
+            order.discount_status = "applied_known"
+            order.discount_amount = disc_amount
+            order.save(update_fields=["discount_status", "discount_amount"])
+            verified += 1
+    return verified
+
+
 def run(raw_dir, run_id):
     wb = openpyxl.load_workbook(Path(raw_dir) / SOURCE, data_only=True)
     log = IssueLog(run_id, Path(SOURCE).name)
@@ -151,4 +178,5 @@ def run(raw_dir, run_id):
         import_sheet(wb[name], name, run_id, log, stats)
     stats["issues_written"] = log.flush()
     stats["invoices_total"] = Invoice.objects.count()
+    stats["discounts_verified_from_invoices"] = verify_claimed_discounts()
     return stats

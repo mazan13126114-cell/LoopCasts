@@ -2,9 +2,11 @@ from collections import Counter, defaultdict
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
+from django.db.models import Count
 from django.utils import timezone
 
 from apps.imports.models import ImportIssue, ImportRun
+from apps.orders.models import Order
 
 # (label, command, path in stats, expected from the brief)
 EXPECTED = [
@@ -89,9 +91,32 @@ class Command(BaseCommand):
             lines += [f"- {k.replace('_', ' ')}: {v}" for k, v in c.items()]
             lines += ["", "## Order problems by type", ""]
             lines += [f"- {k}: {v}" for k, v in sorted(orders.stats.get("problems", {}).items())]
-            lines += ["", "## Discounts in imported orders", "",
-                      f"- Orders with a discount code in the remark: {orders.stats.get('orders_with_discount', 0)}",
-                      f"- Orders whose price differs from the product list price: {orders.stats.get('orders_price_differs_from_list', 0)}"]
+            # Discount breakdown from live Order table (counts only)
+            by_code = dict(
+                Order.objects.filter(source="import").exclude(discount_code_claimed="")
+                .values_list("discount_code_claimed").annotate(n=Count("id")).values_list("discount_code_claimed", "n")
+            )
+            verified_by_code = dict(
+                Order.objects.filter(source="import", discount_status="applied_known").exclude(discount_code_claimed="")
+                .values_list("discount_code_claimed").annotate(n=Count("id")).values_list("discount_code_claimed", "n")
+            )
+            # 2025 orders have no invoice register so their claimed discounts cannot be verified
+            unverifiable_2025 = Order.objects.filter(
+                source="import", discount_status="claimed_unverified",
+                legacy_reference__startswith="orders2025:"
+            ).count()
+            student_count = orders.stats.get("student_discount_mentioned", 0)
+            lines += ["", "## Discounts in imported orders", ""]
+            if by_code:
+                lines += ["| Code | Claimed | Verified via invoice register |", "|---|---:|---:|"]
+                for code in sorted(by_code):
+                    lines.append(f"| {code} | {by_code[code]} | {verified_by_code.get(code, 0)} |")
+            else:
+                lines.append("- No discount codes found in order remarks.")
+            lines += [
+                f"- Orders whose remark mentions a code not verifiable (no 2025 invoice register): {unverifiable_2025}",
+                f"- Orders mentioning student discount (open policy - no percentage confirmed): {student_count}",
+            ]
 
         ambiguous = swapped = 0
         for run in runs.values():
