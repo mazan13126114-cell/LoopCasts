@@ -111,8 +111,47 @@ With `DEBUG=false` cookies are secure and HTTPS is enforced. The app refuses to 
 
 Limits of the free demo: the disk is temporary (generated invoice PDFs disappear on redeploy) and e-mails are printed in the log, not sent.
 
-## 7. Security notes
+## 7. MCP server (AI assistant access)
+
+The MCP server exposes the database as read-only tools so an AI assistant (Claude) can answer
+questions like "which invoices are overdue?" or "what is the VAT on a 599 EUR order from Germany?"
+without you pasting any data.  See `docs/MCP_DEMO.md` for the full guide, demo questions and
+connection instructions.
+
+### Local (Claude Desktop, Windows)
+
+```powershell
+pip install "mcp[cli]"           # already in requirements.txt
+```
+
+Add to `%APPDATA%\Claude\claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "loopcasts": {
+      "command": "C:\\path\\to\\LoopCasts\\.venv\\Scripts\\python.exe",
+      "args": ["C:\\path\\to\\LoopCasts\\mcp_server\\server.py"],
+      "env": { "DJANGO_SETTINGS_MODULE": "config.settings" }
+    }
+  }
+}
+```
+
+Restart Claude Desktop.  A hammer icon (🔨) appears when the server is connected.
+
+### Remote (Render / HTTP)
+
+```bash
+uvicorn mcp_server.asgi:app --host 0.0.0.0 --port 8001
+```
+
+Set `MCP_API_KEY` and `MCP_PUBLIC_HOST` as environment variables.  The server refuses to start
+in production (`DEBUG=false`) without `MCP_API_KEY`.
+
+## 8. Security notes
 
 - Never commit `.env`, `data/raw/`, `data/reports/`, databases or generated PDFs (all in `.gitignore`).
 - The very first commit of this repository (made before this project's code) contains the raw company files, including a passwords file. History was not rewritten.
   Treat those passwords as exposed and change them. See `PROJECT_LOG.md`, Step 0.
+- `MCP_API_KEY` protects the HTTP MCP endpoint.  Treat it as a password; never commit it.
