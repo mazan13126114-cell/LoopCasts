@@ -13,6 +13,7 @@ from apps.customers.models import Customer
 from apps.orders.models import Discount, Order, Product
 from apps.orders.services import find_discount_in_text
 
+from ..columns import pick, resolve_columns
 from ..common import (
     IssueLog, clean_email, clean_vat_number, is_month_first, map_country, map_product, norm_key, parse_date, parse_decimal,
 )
@@ -22,12 +23,22 @@ CONFLICT_COPY = "ADMIN (new)/orders 2026 (Lotte's conflicted copy 2026-03-12).xl
 INVOICE_RE = re.compile(r"^\d{4}-\d{4}$")
 
 
+ORDER_COLUMNS = ["date", "name", "email", "company", "vat_number", "country", "product", "price_excl", "invoice_nr", "remark"]
+
+
 def read_rows(path):
-    """Yield (excel_row_number, [10 values]) for non-empty rows of sheet 'orders'."""
+    """Yield (excel_row_number, [10 values]) for non-empty rows of sheet 'orders'.
+
+    Columns are found by header name (see apps/imports/columns.py); the values come out in the fixed order of ORDER_COLUMNS.
+    """
+    path = Path(path)
     ws = openpyxl.load_workbook(path, data_only=True, read_only=True)["orders"]
-    for i, row in enumerate(ws.iter_rows(min_row=2, max_col=10, values_only=True), start=2):
-        if any(v not in (None, "") for v in row):
-            yield i, list(row) + [None] * (10 - len(row))
+    rows = ws.iter_rows(values_only=True)
+    cols = resolve_columns("orders", list(next(rows, ())), f"{path.name}, sheet 'orders'")
+    for i, row in enumerate(rows, start=2):
+        values = [pick(row, cols[c]) for c in ORDER_COLUMNS]
+        if any(v not in (None, "") for v in values):
+            yield i, values
 
 
 class CourseMatcher:

@@ -12,6 +12,7 @@ import openpyxl
 from apps.customers.models import Customer
 from apps.marketing.models import NewsletterContact
 
+from ..columns import pick, resolve_columns
 from ..common import IssueLog, clean_email, parse_date
 
 LIST_FILE = "Marketing/newsletter list MASTER.xlsx"
@@ -26,8 +27,10 @@ def read_list(path, log, stats):
     """Return {email: {first_name, added, sent}} after removing duplicates (merging their data)."""
     ws = openpyxl.load_workbook(path, data_only=True, read_only=True)["list"]
     merged = {}
-    for rownum, row in enumerate(ws.iter_rows(min_row=2, max_col=4, values_only=True), start=2):
-        raw_email, first, added, sent = (list(row) + [None] * 4)[:4]
+    rows = ws.iter_rows(values_only=True)
+    cols = resolve_columns("newsletter", list(next(rows, ())), f"{Path(path).name}, sheet 'list'")
+    for rownum, row in enumerate(rows, start=2):
+        raw_email, first, added, sent = (pick(row, cols[c]) for c in ("email", "first_name", "added", "sent"))
         if raw_email in (None, ""):
             continue
         stats["list_rows"] += 1

@@ -8,27 +8,33 @@ from pathlib import Path
 from apps.billing.models import Payment
 from apps.billing.reference import parse_reference
 
+from ..columns import pick, resolve_columns
 from ..common import IssueLog, parse_date, parse_decimal
 
 SOURCE = "ADMIN (new)/bank/KBC export 2026-01-01 to 2026-06-30.csv"
 INVOICE_NR_RE = re.compile(r"\b(?:20\d{2}-\d{4}|M\d{2}-\d{2}-\d{3})\b", re.I)
-EXPECTED = ["Rekeningnummer", "Datum", "Bedrag", "Munt", "Naam tegenpartij", "Rekening tegenpartij", "Vrije mededeling", "Saldo"]
 
 
-def iter_bank_rows(fh):
-    """Yield (line_number, 8 columns) from an open text file with the KBC export. Raises ValueError on a wrong header."""
+BANK_COLUMNS = ["account", "date", "amount", "currency", "counterparty_name", "counterparty_account", "message", "balance"]
+
+
+def iter_bank_rows(fh, source="bank export"):
+    """Yield (line_number, 8 columns in the fixed order of BANK_COLUMNS) from an open text file with the KBC export.
+
+    The columns are found by header name (Dutch KBC names or the aliases in apps/imports/columns.py); missing optional ones become ''.
+    Raises MissingColumnsError (a CommandError) when the date or amount column is missing.
+    """
     reader = csv.reader(fh, delimiter=";")
-    header = next(reader, None)
-    if header is None or [h.strip().lstrip("﻿") for h in header] != EXPECTED:
-        raise ValueError("unexpected bank export header")
+    header = [h.strip().lstrip("﻿") for h in (next(reader, None) or [])]
+    cols = resolve_columns("bank", header, source)
     for i, row in enumerate(reader, start=2):
         if any(c.strip() for c in row):
-            yield i, row + [""] * (8 - len(row))
+            yield i, [str(pick(row, cols[c]) or "") for c in BANK_COLUMNS]
 
 
 def read_lines(path):
     with open(path, encoding="utf-8-sig", newline="") as fh:
-        yield from iter_bank_rows(fh)
+        yield from iter_bank_rows(fh, Path(path).name)
 
 
 def content_hash(row, occurrence=0):

@@ -4,6 +4,7 @@ from collections import Counter
 
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
+from django.core.management.base import CommandError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -40,8 +41,8 @@ def bank_upload(request):
         try:
             text = decode_upload(upload.read())
             rows = list(iter_bank_rows(io.StringIO(text, newline="")))
-        except ValueError as exc:
-            messages.error(request, f"Cannot read this file: {exc}. Is it the KBC export with semicolons?")
+        except (ValueError, CommandError) as exc:
+            messages.error(request, f"Cannot read this file: {exc} Is it the KBC export with semicolons?")
             return redirect("bank_upload")
 
         batch = uuid.uuid4().hex[:12]

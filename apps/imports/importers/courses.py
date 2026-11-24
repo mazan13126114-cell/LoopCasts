@@ -10,6 +10,7 @@ from django.utils.text import slugify
 
 from apps.courses.models import Course, Video
 
+from ..columns import pick, resolve_columns
 from ..common import IssueLog, map_level, norm_key, parse_date, parse_decimal
 
 CATALOGUE = "Courses/course catalogue.xlsx"
@@ -51,8 +52,12 @@ def import_catalogue(raw_dir, run_id, stats):
     log = IssueLog(run_id, path.name)
     ws = openpyxl.load_workbook(path, data_only=True)["catalogue"]
     taken = set(Course.objects.values_list("slug", flat=True))
-    for rownum, row in enumerate(ws.iter_rows(min_row=2, max_col=7, values_only=True), start=2):
-        title, level, videos, duration, status, published, price = row
+    rows = ws.iter_rows(values_only=True)
+    cols = resolve_columns("course_catalogue", list(next(rows, ())), f"{path.name}, sheet 'catalogue'")
+    for rownum, row in enumerate(rows, start=2):
+        title, level, videos, duration, status, published, price = (
+            pick(row, cols[c]) for c in ("title", "level", "videos", "total_duration", "status", "published", "single_price")
+        )
         if not title or not str(title).strip():
             continue
         title = re.sub(r"\s+", " ", str(title)).strip()
@@ -101,7 +106,12 @@ def import_vimeo(raw_dir, run_id, stats):
     courses = {norm_key(c.title): c for c in Course.objects.all()}
     folders = set()
     with open(path, encoding="utf-8-sig", newline="") as fh:
-        for rownum, r in enumerate(csv.DictReader(fh), start=2):
+        reader = csv.reader(fh)
+        cols = resolve_columns("vimeo", next(reader, []), path.name)
+        for rownum, raw in enumerate(reader, start=2):
+            if not any(c.strip() for c in raw):
+                continue
+            r = {name: str(pick(raw, idx) or "") for name, idx in cols.items()}
             stats["videos_rows"] += 1
             folder = norm_key(r["folder"])
             course = courses.get(folder)

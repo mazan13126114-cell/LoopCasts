@@ -466,3 +466,91 @@ def test_discount_in_remark_is_found_through_the_discount_table(tmp_path):
     run_orders(tmp_path)
     codes = dict(Order.objects.values_list("customer__email", "discount_code"))
     assert codes == {"a@example.com": "BLACKFRIDAY", "b@example.com": "WELCOME10", "c@example.com": "", "d@example.com": ""}
+
+
+# ------------------------------------------------------------------ 6b columns by header name
+
+from django.core.management.base import CommandError  # noqa: E402
+
+from apps.imports.columns import MissingColumnsError, resolve_columns  # noqa: E402
+
+
+def test_columns_are_found_by_name_not_position():
+    header = ["Remark", "Prijs", "Order date", "E-mail", "Land", "Product", "extra column nobody asked for"]
+    cols = resolve_columns("orders", header, "test file")
+    assert (cols["date"], cols["email"], cols["country"], cols["price_excl"], cols["remark"]) == (2, 3, 4, 1, 0)
+    assert cols["invoice_nr"] is None and cols["name"] is None  # optional columns may be absent
+
+
+def test_missing_required_column_is_reported_clearly():
+    with pytest.raises(MissingColumnsError) as exc:
+        resolve_columns("orders", ["date", "name", "country", "product"], "orders 2026.xlsx, sheet 'orders'")
+    msg = str(exc.value)
+    assert "orders 2026.xlsx" in msg and "'email'" in msg and "'price_excl'" in msg
+    assert "accepted headers: email, mail" in msg and "Headers found: 'date', 'name', 'country', 'product'" in msg
+    assert "'country'" not in msg.split("Headers found")[0]  # only the really missing columns are listed
+
+
+def test_renamed_and_reordered_headers_still_import(tmp_path):
+    write_orders_book(
+        tmp_path,
+        [["Fix this", "05/01/2025", "A", "a@example.com", "Belgie", "Yearly subscription", "€ 149"]],
+        header=["Opmerking", "Besteldatum", "Klant", "E-mail", "Land", "Product", "Prijs excl BTW"],
+    )
+    run_orders(tmp_path)
+    o = Order.objects.get()
+    assert (o.customer.email, o.country, o.price_excl, o.remark, o.order_date) == ("a@example.com", "BE", Decimal("149.00"), "Fix this", date(2025, 1, 5))
+    assert o.customer.name == "A"
+
+
+def test_import_stops_with_a_clear_message_when_a_required_column_is_gone(tmp_path):
+    write_orders_book(tmp_path, [["05/01/2025", "A", "Belgie", "Yearly subscription", 149]], header=["date", "name", "country", "product", "price_excl"])
+    with pytest.raises(CommandError, match=r"required column 'email' not found"):
+        run_orders(tmp_path)
+    assert Order.objects.count() == 0  # nothing half-imported
+
+
+def test_invoice_register_and_bank_and_others_accept_aliases(tmp_path, settings):
+    # invoices: renamed headers on both sheets
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "2026"
+    ws.append(["Factuurnummer", "Factuurdatum", "Klant", "Bedrag excl BTW", "BTW", "Totaal", "Opmerking"])
+    ws.append(["2026-0001", "05/01/2026", "A", "100,00", "21,00", "121,00", None])
+    mo = wb.create_sheet("monthly")
+    mo.append(["Invoice number", "Invoice date", "Customer", "E-mail", "Net", "VAT amount", "Gross"])
+    mo.append(["M26-01-001", datetime(2026, 1, 31), "M", "m@example.com", 15, 3.15, 18.15])
+    path = tmp_path / "ADMIN (new)" / "Facturen 2026.xlsx"
+    path.parent.mkdir(parents=True)
+    wb.save(path)
+    call_command("import_invoices", raw_dir=str(tmp_path), stdout=open(tmp_path / "o.txt", "w"))
+    assert Invoice.objects.count() == 2 and Invoice.objects.get(number="2026-0001").total == Decimal("121.00")
+
+    # bank: English header names, other order, no balance column
+    bank_file = tmp_path / "ADMIN (new)" / "bank" / "KBC export 2026-01-01 to 2026-06-30.csv"
+    bank_file.parent.mkdir(parents=True)
+    bank_file.write_text("Booking date;Amount;Counterparty name;Message\n05/01/2026;121,00;Alice;2026-0001\n", encoding="utf-8")
+    call_command("import_bank", raw_dir=str(tmp_path), stdout=open(tmp_path / "o.txt", "w"))
+    p = Payment.objects.get()
+    assert (p.amount, p.counterparty_name, p.message, p.booking_date) == (Decimal("121.00"), "Alice", "2026-0001", date(2026, 1, 5))
+
+    # newsletter: Dutch headers
+    (tmp_path / "Marketing").mkdir()
+    nb = openpyxl.Workbook()
+    nb.active.title = "list"
+    nb.active.append(["Voornaam", "E-mailadres", "Toegevoegd", "Verzonden"])
+    nb.active.append(["Ann", "ann@example.com", datetime(2025, 5, 1), "x"])
+    nb.save(tmp_path / "Marketing" / "newsletter list MASTER.xlsx")
+    (tmp_path / "Mail exports" / "yasmine-inbox (unsubscribe replies)").mkdir(parents=True)
+    call_command("import_newsletter", raw_dir=str(tmp_path), stdout=open(tmp_path / "o.txt", "w"))
+    from apps.marketing.models import NewsletterContact
+    c = NewsletterContact.objects.get()
+    assert (c.email, c.first_name, c.on_send_list) == ("ann@example.com", "Ann", True)
+
+
+def test_bank_upload_page_reports_the_missing_column(admin_client):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from django.urls import reverse
+    bad = SimpleUploadedFile("x.csv", b"Datum;Naam\n05/01/2026;Alice\n")
+    resp = admin_client.post(reverse("bank_upload"), {"file": bad}, follow=True)
+    assert b"required column" in resp.content and b"amount" in resp.content and Payment.objects.count() == 0

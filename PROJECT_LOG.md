@@ -386,7 +386,7 @@ flowchart LR
 - **Demo**: follow README section 6; open `<service-url>/health/` and `<service-url>/dashboard/?as_of=2026-06-30` after logging in as staff.
 
 ### Step 6a - Editable cleaning rules (MappingRule) and discounts (Discount)
-- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **Date / commit**: 2026-11-24 / none
 - **What I did and why**: The lookup data of the cleaning used to live inside the Python code (country spellings, product names, level words, month names, the meaning of the Excel colours,
   and the BLACKFRIDAY discount). Now it lives in two database tables that staff can edit in the admin: `MappingRule` (field, raw value, target value, notes) and `Discount`
   (code, percentage, valid from/to, products, active, aliases, notes). Why: a new spelling such as "Oostenrijk" or a new discount code should be a data change, not a code change plus a deploy.
@@ -405,6 +405,24 @@ flowchart LR
 - **Likely teacher questions**: (1) Why not keep a dictionary in code? Every change would need a developer and a deploy. (2) Why cache per run? One query per run instead of one per cell (about 10 000 cells).
   (3) What if two rules disagree? The pair (field, raw value) is unique, so a spelling has exactly one meaning.
 - **Demo**: in /admin/imports/mappingrule/ add field "country", raw "Oostenrijk", target "AT"; in /admin/orders/discount/ open BLACKFRIDAY and read the notes; open /order/ and try the code with a product.
+
+### Step 6b - Columns found by header name (aliases)
+- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **What I did and why**: The imports used to read "column 3 is the email, column 8 is the price". If Marieke inserts a column or renames "email" to "E-mail", the import would silently read the wrong data.
+  Now every Excel/CSV import finds its columns by header name, using one config file with the accepted spellings per column. A missing *required* column stops the import with a clear message.
+- **Files**: `apps/imports/columns.py` (the config: per file a list of column, required yes/no, accepted headers), the importers for orders, invoices (both sheets), bank, course catalogue, Vimeo and newsletter,
+  `apps/billing/views.py` (the bank upload page shows the same message), tests in `apps/imports/tests.py`.
+- **How it works**: a header counts as a match when, after lowercasing and removing accents, punctuation and spaces, it equals the column name or one of its aliases ("E-mail", "e mail" and "email" are the same).
+  The values are then picked by the found index, so extra columns and a different order do not matter. Optional columns (for example the bank "Saldo", which we never store) may be absent.
+  Example message: `Cannot import orders 2026.xlsx, sheet 'orders': 1 required column(s) missing. - required column 'email' not found; accepted headers: email, mail, ... Headers found: 'date', 'name', ...`.
+  The whole import is rolled back, so nothing is half imported.
+- **Decisions and alternatives**: A config *file* instead of a database table: the aliases are part of how the importer reads a file, and a wrong alias can break an import, so it is better that a change goes through git and tests.
+  (The MappingRule table is for values; this file is for column names.) Sheet names ("orders", "2026", "monthly", "catalogue", "list") and the rule that the colour is read on the first cell of a row are still fixed in the code.
+- **Problems met**: the first version compared headers with single spaces, so "E-mailadres" did not match "emailadres"; the comparison now ignores spaces and punctuation completely.
+- **How to say this to the teacher**: "The importer asks for columns by name, like a person would, instead of counting columns. If a required column is missing it says exactly which one and which names it would accept."
+- **Likely teacher questions**: (1) What if two columns match? The first one in the sheet is used. (2) Why are some columns optional? A missing "remark" should not block thousands of orders, but a missing "email" must.
+  (3) Where do I add a new header spelling? One line in `apps/imports/columns.py`, then run the tests.
+- **Demo**: rename the header "email" to "E-mail" in a copy of an order file in a temporary folder and run `python manage.py import_orders --raw-dir <folder> --dry-run`; then rename it to "xyz" and read the error.
 
 ## Data cleaning findings
 

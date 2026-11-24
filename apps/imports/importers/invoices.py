@@ -15,6 +15,7 @@ from apps.billing.vat import calculate_vat, round_money
 from apps.customers.models import Customer
 from apps.orders.models import Order
 
+from ..columns import pick, resolve_columns
 from ..common import IssueLog, clean_email, parse_date, parse_decimal, status_for_fill
 
 SOURCE = "ADMIN (new)/Facturen 2026.xlsx"
@@ -55,24 +56,28 @@ def import_sheet(ws, sheet_name, run_id, log, stats):
         orders_by_nr.setdefault(o.invoice_nr, []).append(o)
 
     is_monthly = sheet_name == "monthly"
-    for rownum, row in enumerate(ws.iter_rows(min_row=2), start=2):
+    rows = ws.iter_rows()
+    cols = resolve_columns("invoices_monthly" if is_monthly else "invoices_2026", [c.value for c in next(rows, ())],
+                           f"{SOURCE.rsplit('/', 1)[-1]}, sheet '{sheet_name}'")
+    for rownum, row in enumerate(rows, start=2):
         values = [c.value for c in row]
         if not any(v not in (None, "") for v in values):
             continue
+        v = {name_: pick(values, idx) for name_, idx in cols.items()}
         seen["rows"] += 1
-        number = str(values[0] or "").strip()
-        issue_date = parse_date(values[1], 2026)
+        number = str(v["invoice_nr"] or "").strip()
+        issue_date = parse_date(v["date"], 2026)
         if not number or issue_date is None:
-            log.add(rownum, "invoice_nr/date", f"{values[0]} | {values[1]}", "invoice number or date missing/not understood; row skipped", "error")
+            log.add(rownum, "invoice_nr/date", f"{v['invoice_nr']} | {v['date']}", "invoice number or date missing/not understood; row skipped", "error")
             seen["skipped"] += 1
             continue
         if is_monthly:
-            name, email, excl, vat, total = values[2], clean_email(values[3]), money(values[4]), money(values[5]), money(values[6])
+            name, email, excl, vat, total = v["customer"], clean_email(v["email"]), money(v["amount_excl"]), money(v["vat"]), money(v["total"])
             remark = ""
         else:
-            name, email, excl, vat, total, remark = values[2], "", money(values[3]), money(values[4]), money(values[5]), values[6]
+            name, email, excl, vat, total, remark = v["customer"], "", money(v["amount_excl"]), money(v["vat"]), money(v["total"]), v["remark"]
         if None in (excl, vat, total):
-            log.add(rownum, "amounts", f"{values[3:6]}", "amount not understood; row skipped", "error")
+            log.add(rownum, "amounts", f"{v['amount_excl']} | {v['vat']} | {v['total']}", "amount not understood; row skipped", "error")
             seen["skipped"] += 1
             continue
         numbers.append(number)
