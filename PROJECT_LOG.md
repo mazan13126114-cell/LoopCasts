@@ -295,7 +295,7 @@ flowchart LR
   (Use fake data for demos: the console prints the recipient address.)
 
 ### Step 4c - Bank upload and matching (/bank/upload)
-- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **Date / commit**: 2026-11-24 / a68e27a
 - **What I did and why**: A staff-only page where Marieke uploads the KBC CSV. The app saves the incoming payments, suggests which open invoice each one pays and shows a
   review table split into *matched*, *uncertain* and *unmatched*, each row with a one-click "Confirm" (and one button "Confirm all matched"). Confirming marks the invoice paid
   (or "paid with wrong amount"), links the payment to the invoice and activates the account. Why: today she looks at the bank app and colours Excel cells by hand.
@@ -313,6 +313,23 @@ flowchart LR
 - **Likely teacher questions**: (1) Why not match automatically without review? A wrong match would give someone access without paying; humans confirm. (2) How is the name compared? Text similarity ratio and shared words, ignoring accents and capitals.
   (3) What is "paid with wrong amount"? The customer paid the price without VAT; the invoice stays visible for follow-up.
 - **Demo**: log in as staff, open /bank/upload/, upload the CSV of the fake demo data, look at the three groups, click "Confirm all matched", then check the invoice list in /admin/billing/invoice/.
+
+### Step 4d - Staff dashboard (/dashboard)
+- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **What I did and why**: One page for staff with the seven things the company never saw together: open invoices (total and count, those older than 30 days highlighted),
+  accounts expiring in 30 days, active accounts past their end date, public Vimeo videos, unsubscribed contacts that are still on the send list, and invoice number gaps and duplicates.
+  Why: each of these was a silent problem in the Excel/Vimeo/website world (lost revenue, free access, privacy and legal risk).
+- **Files**: `apps/billing/dashboard.py` (the numbers), `apps/billing/views.py` (view), `templates/dashboard.html`, `apps/billing/test_dashboard.py`.
+- **How it works**: `collect(as_of)` runs a few database queries (sums, counts, date filters) and returns plain numbers; the template shows cards and tables. Only staff can open the page.
+  Because the test data ends on 30 June 2026, you can add `?as_of=2026-06-30` to look at that day.
+- **Decisions and alternatives**: "Unsubscribed contacts still marked consented" is shown as "unsubscribed and still on the send list" because the master list has no consent column; its "sent?" column is the real risk.
+  Invoice gaps and duplicates are checked for the yearly series (2026-NNNN); the monthly invoices (M26-..) are a separate series.
+- **Problems met**: none. On the real 2026 data the page shows: 237 open invoices (EUR 14941.39, of which 76 older than 30 days on 30/06/2026), 53 accounts expiring within 30 days,
+  123 active accounts past their end date, 3 public videos, 7 unsubscribed contacts still on the send list, gaps 2026-0023, 0088, 0241 and duplicates 2026-0029, 0071.
+- **How to say this to the teacher**: "The dashboard turns the problems we found while cleaning into numbers a manager can read every morning: money not yet received, people who have free access,
+  videos that anyone can watch and people we should not mail."
+- **Likely teacher questions**: (1) Why only staff? It shows customer data. (2) Why an `as_of` date? The data is from June 2026, so "today" would show everything as overdue. (3) How do you count duplicates? The same invoice number appearing more than once.
+- **Demo**: log in as staff and open /dashboard/?as_of=2026-06-30.
 
 ## Data cleaning findings
 
@@ -357,6 +374,6 @@ run the tests and decide what to keep. The assistant is told never to read the p
 
 - The first commit contains raw data in git history (see Step 0).
 - Monthly invoices cannot be VAT-checked (customers without country).
-- Next: Step 4d, staff dashboard.
+- Next: Step 4e, expire_accounts, renewal_list and the customer area.
 
 

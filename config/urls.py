@@ -2,10 +2,13 @@ from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import RedirectView
 
+from apps.billing import views as billing_views
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("order/", include("apps.orders.urls")),
     path("accounts/", include("apps.accounts.urls")),
     path("bank/", include("apps.billing.urls")),
+    path("dashboard/", billing_views.dashboard, name="dashboard"),
     path("", RedirectView.as_view(pattern_name="order_form", permanent=False)),
 ]

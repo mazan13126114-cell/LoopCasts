@@ -133,3 +133,21 @@ def bank_confirm(request, batch):
         label = invoice.get_status_display()
         messages.success(request, f"Invoice {invoice.number} marked as {label.lower()}.")
     return redirect("bank_review", batch=batch)
+
+
+@staff_member_required
+def dashboard(request):
+    from datetime import date
+
+    from django.utils import timezone
+
+    from .dashboard import collect
+
+    as_of = timezone.localdate()
+    raw = request.GET.get("as_of")
+    if raw:
+        try:
+            as_of = date.fromisoformat(raw)
+        except ValueError:
+            messages.error(request, "as_of must look like 2026-06-30.")
+    return render(request, "dashboard.html", collect(as_of))

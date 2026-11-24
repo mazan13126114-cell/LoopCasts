@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - LoopCasts{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+<p class="muted">Situation on <strong>{{ as_of|date:"d/m/Y" }}</strong>. Add <code>?as_of=2026-06-30</code> to the address to look at another day (useful for the 2026 test data).</p>
+
+<div class="grid">
+  <div class="stat"><div class="value">&euro; {{ open_total|floatformat:2 }}</div>Open invoices total ({{ open_count }} invoices)</div>
+  <div class="stat {% if old_count %}bad{% endif %}"><div class="value">{{ old_count }}</div>Open longer than 30 days (&euro; {{ old_total|floatformat:2 }})</div>
+  <div class="stat {% if expiring_count %}warn{% endif %}"><div class="value">{{ expiring_count }}</div>Accounts expiring in 30 days</div>
+  <div class="stat {% if overdue_account_count %}bad{% endif %}"><div class="value">{{ overdue_account_count }}</div>Active accounts past their end date</div>
+  <div class="stat {% if public_video_count %}bad{% endif %}"><div class="value">{{ public_video_count }}</div>Vimeo videos that are public</div>
+  <div class="stat {% if unsub_count %}warn{% endif %}"><div class="value">{{ unsub_count }}</div>Unsubscribed contacts still on the send list</div>
+  <div class="stat {% if gaps or duplicates %}bad{% endif %}"><div class="value">{{ gaps|length }} / {{ duplicates|length }}</div>Invoice number gaps / duplicates</div>
+</div>
+
+<h2>Invoice numbers</h2>
+<p>Missing (gaps): {% if gaps %}{{ gaps|join:", " }}{% else %}none{% endif %}<br>
+   Used twice (duplicates): {% if duplicates %}{{ duplicates|join:", " }}{% else %}none{% endif %}</p>
+
+<h2>Open invoices (oldest first, max 50)</h2>
+<p class="muted">Highlighted: issued before {{ old_cutoff|date:"d/m/Y" }} (older than 30 days).</p>
+<table class="table">
+  <thead><tr><th>Number</th><th>Date</th><th>Customer</th><th class="num">Total</th></tr></thead>
+  <tbody>
+  {% for inv in open_list %}
+    <tr{% if inv.issue_date < old_cutoff %} class="highlight"{% endif %}>
+      <td><a href="/admin/billing/invoice/{{ inv.pk }}/change/">{{ inv.number }}</a></td><td>{{ inv.issue_date|date:"d/m/Y" }}</td>
+      <td>{{ inv.customer_name_snapshot }}</td><td class="num">&euro; {{ inv.total }}</td>
+    </tr>
+  {% empty %}<tr><td colspan="4">No open invoices.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<h2>Accounts expiring in the next 30 days</h2>
+<table class="table">
+  <thead><tr><th>Customer</th><th>Product</th><th>Ends</th></tr></thead>
+  <tbody>
+  {% for a in expiring %}<tr><td>{{ a.customer }}</td><td>{{ a.product }}</td><td>{{ a.end_date|date:"d/m/Y" }}</td></tr>
+  {% empty %}<tr><td colspan="3">None.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<h2>Active accounts past their end date</h2>
+<table class="table">
+  <thead><tr><th>Customer</th><th>Product</th><th>Ended</th></tr></thead>
+  <tbody>
+  {% for a in overdue_accounts %}<tr class="highlight"><td>{{ a.customer }}</td><td>{{ a.product }}</td><td>{{ a.end_date|date:"d/m/Y" }}</td></tr>
+  {% empty %}<tr><td colspan="3">None.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% if overdue_account_count > 50 %}<p class="muted">Showing 50 of {{ overdue_account_count }}. Use the account list in the admin, or run <code>python manage.py expire_accounts --dry-run</code>.</p>{% endif %}
+
+<h2>Public Vimeo videos</h2>
+<table class="table">
+  <thead><tr><th>Title</th><th>Course</th><th>Privacy</th></tr></thead>
+  <tbody>
+  {% for v in public_videos %}<tr class="highlight"><td>{{ v.title }}</td><td>{{ v.course|default:"-" }}</td><td>{{ v.privacy }}</td></tr>
+  {% empty %}<tr><td colspan="3">None.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}
