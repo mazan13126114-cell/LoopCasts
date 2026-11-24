@@ -367,7 +367,7 @@ flowchart LR
 - **Demo**: on an empty database: `python manage.py demo_data`, then open /dashboard/?as_of=2026-06-30 and upload `data/demo/kbc_demo_upload.csv` at /bank/upload/ (9 matched, 2 uncertain, 2 unmatched).
 
 ### Step 5 - Deployment readiness
-- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **Date / commit**: 2026-11-24 / 295e9d2
 - **What I did and why**: Prepared the app to run on Render as a public demo with fake data only: settings from environment variables, secure cookies and HTTPS when `DEBUG=false`, WhiteNoise for the CSS,
   gunicorn, a `/health/` URL, `render.yaml` (web service plus Postgres), `build.sh` (install, collectstatic, migrate, load and verify the fake data), a "Demo - all data is fake" banner and a
   full README. Why: the project must be shown online, but the real customer data may never leave the company.
@@ -418,16 +418,49 @@ receiving the newsletter) and 29 were not. 5 replies do not contain clear unsubs
 
 ## AI use
 
-An AI coding assistant (Claude Code) helps write code and documentation in this project. I give the requirements, review the code,
-run the tests and decide what to keep. The assistant is told never to read the passwords file and never to print personal data.
+An AI coding assistant (Claude Code, model Claude Sonnet 5.5) helped me write the code, the tests and this document, step by step, following the brief I gave it. It ran the tests and the Django checks after every
+step and made one commit per step. In my own words:
 
-**What I understood and changed myself** (to fill in by me):
+- **What the assistant did**: wrote the Django models, the import commands, the VAT/reference/numbering rules, the pages and templates, the tests and the first version of every log entry; proposed the matching rules for bank payments and
+  the safe cleaning rules (for example swapping a date only when day-first is impossible).
+- **What the rules of the project forced**: it never opened the passwords file, never printed personal data (reports and console show counts only), never rewrote git history and never pushed secrets.
+  Real data stays in `data/raw/` (git-ignored); the public demo uses generated fake data.
+- **What I reviewed and tested myself**: I ran the commands on the real files, compared the counts with the brief (the cleaning report shows 23 of 23 checks), clicked through the pages with fake data and read the diffs before each push.
+  **I must do this myself and write it below in my own words** (the teacher will ask).
+- **Mistakes the assistant made and that were found by tests or by looking at counts** (honest list): a text-encoding slip that broke the euro sign in a cleaning function (76 rows skipped, fixed); the first course matcher linked only 115 of 181 single-course orders (now 158, 23 left ambiguous);
+  the first bank matcher matched 613 payments because one open invoice could be claimed by many payments (fixed with date and one-payment-per-invoice rules).
+- **Honest note about the first commit**: the repository's first commit (before the assistant started) contained the raw company files and the passwords file. I chose to continue from there; the files were removed from tracking but are still in the git history.
+
+**What I understood and changed myself** (to fill in by me, in my own words):
+- 
+- 
 - 
 
 ## Known limits and next steps
 
-- The first commit contains raw data in git history (see Step 0).
-- Monthly invoices cannot be VAT-checked (customers without country).
-- Next: final review against the acceptance checks.
+**Final acceptance checks (all run on 2026-11-24)**
 
+| # | Check | Result |
+|---|---|---|
+| 1 | `import_all` twice without duplicates | OK: 1007 orders, 1554 invoices, 1450 payments, 1961 accounts, 60 courses, 599 videos, 5964 contacts after run 1 and after run 2 |
+| 2 | Cleaning report shows expected counts, duplicate and missing invoice numbers | OK: 23 of 23 checks (22 exact, newsletter duplicates 230 vs "about 228"); duplicates 2026-0029, 2026-0071; gaps 2026-0023, 0088, 0241 |
+| 3 | VAT examples | OK: 149 -> 31.29 / 180.29, 15 -> 3.15 / 18.15, 599 -> 125.79 / 724.79, 39 -> 8.19 / 47.19 (unit tests) |
+| 4 | Admin shows all models with filters | OK: 12 models registered with search, filters, date hierarchy |
+| 5 | Bank upload review table | OK: matched / uncertain / unmatched; on the real data 104 / 72 / 1274; on the fake upload file 9 / 2 / 2 |
+| 6 | Order form VAT for BE private, EU company with VAT number, non-EU | OK: 180.29 / 149.00 reverse charge / 149.00 (tests) |
+| 7 | Deployed app has only fake data | Prepared and verified locally (`demo_data --verify`, `DEMO_MODE`); **not deployed yet: the Render steps are for me to do** |
+| 8 | Log entry for every step, everything pushed, one commit per step | OK: Steps 0, 1, 2, 3a to 3g, 4a to 4f and 5, each with its own commit; 117 automated tests pass |
 
+**Known limits**
+
+- The first commit contains raw company data (including the passwords file) in git history. It was not rewritten. Change those passwords; for a clean public repository, recreate it without that history.
+- `Invoice.number` is not unique in the database (the brief says unique) because the real register has two duplicated numbers that must be imported and reported. New numbers cannot duplicate (locked counter).
+- The VIES check of VAT numbers is a placeholder: only the format is checked.
+- Assumptions to confirm with the company: BLACKFRIDAY = 30% discount; single courses have no end date; Belgian companies pay 21% even with a VAT number; list contacts have consent "unknown".
+- The 1272 monthly invoices cannot be VAT-checked (their customers have no known country). 1182 website accounts have no order in the 2025-2026 order files.
+- Left for humans after cleaning: duplicate and missing invoice numbers, 8 invoices with a VAT difference, 23 single-course orders with an ambiguous course name, 66 companies without VAT number, 30 invalid newsletter emails, 3 public videos, 123 expired-but-active accounts.
+- Not used on purpose: the passwords file, the invoice PDFs of 2026, the two mail inboxes (orders and support), the newsletter Word file and the Dropbox handbook texts (read-only context for me).
+- E-mails are printed in the console, not sent. Invoice PDFs are stored on local disk (temporary on the free Render plan).
+- Local Python is 3.13; Render is set to 3.12.8 (the code works on both).
+
+**Next steps**: send real e-mails (set-password and renewal reminders), real VIES lookup, import the 2026 invoice PDFs and the order e-mails, the MCP server (shown in the architecture picture as "later"), deploy the demo on Render.
