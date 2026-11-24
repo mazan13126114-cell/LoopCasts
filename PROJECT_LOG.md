@@ -562,7 +562,7 @@ MCP is a bit like a REST API, but designed for AI assistants instead of web brow
 - SUMMER26: 20% from the 2026-06-25 newsletter; dates set accordingly.
 
 ### Step 9 - Access control audit and new web orders on dashboard
-- **Date / commit**: 2026-11-24 / _hash_
+- **Date / commit**: 2026-11-24 / 7f71c3e
 - **What I did and why**: Found two things to fix after a manual test. First, the staff navigation tabs in the top bar appeared after placing an order — this turned out to be (a) the browser session was still logged in as the demo staff user, not a code bug. The base template already gates staff links on `{% if user.is_staff %}` and all staff views use `@staff_member_required`. Added tests to confirm: anonymous users get a 302 redirect to login from `/dashboard/`, `/bank/upload/` and `/imports/fix/`, and so do non-staff customer users. Second, web orders (placed through the public order form) arrived in the database with `status=pending` but were invisible on the staff dashboard — there was no "new orders" card or list. Added a "New web orders" card and table to the dashboard showing every pending web order with a direct link into the admin. Added tests for both issues.
 - **Files**: `apps/billing/dashboard.py` (+new_web_order_count, +new_web_orders), `templates/dashboard.html` (new card + table), `apps/orders/tests.py` (9 new tests), `apps/billing/test_dashboard.py` (2 new tests).
 - **Decisions**: The "New orders" section shows all pending web orders, not a capped number, because missing an order is worse than a long page. The admin link on each row is the action path ("Create invoice" is the only next step).
