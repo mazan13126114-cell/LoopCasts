@@ -283,3 +283,53 @@ def test_import_courses_levels_privacy_and_idempotency(tmp_path):
     from apps.imports.models import ImportRun
     s = ImportRun.objects.get(command="import_courses").stats
     assert s["videos_public_by_mistake"] == 1 and s["catalogue_courses_without_vimeo_folder"] == 1 and s["videos_with_captions"] == 0
+
+
+# ------------------------------------------------------------------ 3f newsletter
+
+from apps.customers.models import Customer  # noqa: E402
+from apps.marketing.models import NewsletterContact  # noqa: E402
+
+
+def test_clean_email_safe_repairs_only():
+    assert clean_email("mailto:a@x.com;") == "a@x.com"
+    assert clean_email("<a@x.com>") == "a@x.com"
+    assert clean_email("no-at-sign.com") == ""
+    assert clean_email("a@nodot") == ""
+
+
+@pytest.mark.django_db
+def test_import_newsletter_dedupes_unsubscribes_and_flags_customers(tmp_path):
+    (tmp_path / "Marketing").mkdir()
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "list"
+    ws.append(["email", "first name", "added", "sent?"])
+    ws.append([" Ann@X.com ", "Ann", datetime(2025, 5, 1), "x"])
+    ws.append(["ann@x.com", None, datetime(2025, 1, 1), None])  # duplicate: merged
+    ws.append(["bob@x.com", "Bob", None, "x"])
+    ws.append(["carol@x.com", "Carol", None, None])
+    wb.save(tmp_path / "Marketing" / "newsletter list MASTER.xlsx")
+    eml = tmp_path / "Mail exports" / "yasmine-inbox (unsubscribe replies)"
+    eml.mkdir(parents=True)
+    (eml / "0001.eml").write_bytes(
+        b"From: Bob <BOB@x.com>\nTo: info@loopcasts.test\nSubject: Uitschrijven\nDate: Tue, 10 Mar 2026 09:00:00 +0100\n"
+        b"Content-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: quoted-printable\n\nGraag uitschrijven, met dank. Caf=C3=A9\n"
+    )
+    (eml / "0002.eml").write_bytes(
+        b"From: stranger@y.com\nSubject: Unsubscribe\nDate: Wed, 11 Mar 2026 09:00:00 +0100\n\nPlease unsubscribe me\n"
+    )
+    Customer.objects.create(email="carol@x.com")
+    out = open(tmp_path / "o.txt", "w")
+    for _ in range(2):
+        call_command("import_newsletter", raw_dir=str(tmp_path), stdout=out)
+    assert NewsletterContact.objects.count() == 4
+    ann = NewsletterContact.objects.get(email="ann@x.com")
+    assert ann.first_name == "Ann" and ann.added == date(2025, 1, 1) and ann.on_send_list
+    bob = NewsletterContact.objects.get(email="bob@x.com")
+    assert bob.consent_status == "unsubscribed" and bob.unsubscribed_at == date(2026, 3, 10)
+    assert NewsletterContact.objects.get(email="stranger@y.com").consent_status == "unsubscribed"
+    assert NewsletterContact.objects.get(email="carol@x.com").is_customer
+    from apps.imports.models import ImportRun
+    s = ImportRun.objects.get(command="import_newsletter").stats
+    assert s["list_duplicates_removed"] == 1 and s["unsubscribers_on_list"] == 1 and s["unsubscribers_still_on_send_list"] == 1

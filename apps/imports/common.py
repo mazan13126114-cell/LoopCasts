@@ -36,6 +36,7 @@ def clean_email(value):
     """Trim, lowercase and repair two safe typos ('@@' and a comma in the domain).
     Returns '' when the value is still not a plausible address."""
     email = str(value or "").strip().lower().replace(" ", "")
+    email = re.sub(r"^mailto:", "", email).strip("<>;,.:")
     email = email.replace("@@", "@")
     if "@" in email:
         local, _, domain = email.partition("@")

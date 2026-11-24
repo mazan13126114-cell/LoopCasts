@@ -11,6 +11,7 @@ class NewsletterContact(models.Model):
     consent_status = models.CharField(max_length=20, choices=CONSENT_CHOICES, default="unknown")
     unsubscribed_at = models.DateField(null=True, blank=True)
     is_customer = models.BooleanField(default=False)
+    on_send_list = models.BooleanField(default=False, help_text='The "sent?" column of the master list is filled: this address gets the newsletter.')
 
     class Meta:
         ordering = ["email"]

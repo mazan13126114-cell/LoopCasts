@@ -191,7 +191,7 @@ flowchart LR
 - **Demo**: `python manage.py import_users --dry-run`; in /admin/accounts/account/ filter on "active" and sort by end date.
 
 ### Step 3e - Import courses and Vimeo videos (`import_courses`)
-- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **Date / commit**: 2026-11-24 / 75d4e24
 - **What I did and why**: Imported the course catalogue (60 courses) and the Vimeo export (599 videos). Each video is linked to its course by
   folder name = course title. I also improved the course matching of single-course orders from Step 3a. Why: the company sells single
   courses and wants to know which videos belong to which course, which videos are public by mistake and which courses have no videos.
@@ -210,6 +210,26 @@ flowchart LR
 - **Likely teacher questions**: (1) Why not accept the closest title? A wrong course means a wrong access right. (2) What does privacy "disable" mean?
   The video can only be embedded on allowed domains. (3) Why 2 unparseable durations? One "?" and one empty cell.
 - **Demo**: `python manage.py import_courses --dry-run`; /admin/courses/video/ filter on privacy "anybody".
+
+### Step 3f - Import the newsletter list and unsubscribe replies (`import_newsletter`)
+- **Date / commit**: 2026-11-24 / (hash added in the next step's commit)
+- **What I did and why**: Imported the newsletter master list (6195 rows) without duplicates, and read the 46 unsubscribe replies (.eml files)
+  to mark those senders as unsubscribed. Why: people who asked to be removed must not get mail again (GDPR/e-privacy), and
+  the company never checked its list against those replies.
+- **Files**: `apps/imports/importers/newsletter.py`, `apps/imports/management/commands/import_newsletter.py`, tests, new field
+  `NewsletterContact.on_send_list` (the "sent?" column), small email-repair rules in `apps/imports/common.py`.
+- **How it works**: emails are trimmed and lowercased; safe typos are repaired (trailing ";", "mailto:", "<...>"); duplicates are merged (first name filled, earliest added date,
+  "sent" if any row said so). `.eml` files are read with Python's standard `email` library (handles quoted-printable and utf-8, so English and Dutch both work);
+  only the sender and the date are used, the date converted to Brussels time. Senders become `unsubscribed`; list members get `unknown` consent
+  because the list itself holds no proof of consent. `is_customer` is set by matching customer emails. Reports hold counts only.
+- **Decisions and alternatives**: Marking everybody "consented" would be a false claim, so the default is "unknown". Unsubscribers who are not on the list
+  are still stored (as a suppression list) so they can never be added by accident later.
+- **Problems met**: 47 list rows looked invalid at first; after the safe repairs 30 remain (missing "@" or domain), left as issues.
+- **How to say this to the teacher**: "Duplicates are merged, unsubscribe replies are read with the standard library, and everyone who unsubscribed is blocked.
+  Seven of the people who unsubscribed are still marked as receiving the newsletter, which the dashboard will show."
+- **Likely teacher questions**: (1) Why not delete unsubscribed contacts? We need to remember that they unsubscribed. (2) Why "unknown" consent?
+  The list has no consent evidence. (3) How do you avoid leaking addresses? Reports and console show counts only.
+- **Demo**: `python manage.py import_newsletter --dry-run`; /admin/marketing/newslettercontact/ filter consent "unsubscribed" + "on send list".
 
 ## Data cleaning findings
 
@@ -236,6 +256,10 @@ without any end date; 20 emails used more than once (41 rows); 1182 accounts who
 (flagged public by mistake), 0 videos with captions, 2 durations not understood, 4 courses without a level, 1 publication date without year,
 4 courses whose video count differs from Vimeo. Single-course orders: 181, of which 158 linked to a course and 23 ambiguous (one short name fits several courses).
 
+**Newsletter (3f)**: 6195 list rows, 230 duplicate rows merged (228 exact + 2 after repairing typos), 5935 distinct valid contacts, 25 emails cleaned
+(case, spaces, typos), 30 rows with an invalid address skipped. 46 .eml files, 45 distinct senders unsubscribed; 16 of them were on the list (7 still marked as
+receiving the newsletter) and 29 were not. 5 replies do not contain clear unsubscribe wording (still treated as unsubscribe, listed for review). 874 contacts are customers.
+
 ## AI use
 
 An AI coding assistant (Claude Code) helps write code and documentation in this project. I give the requirements, review the code,
@@ -248,6 +272,6 @@ run the tests and decide what to keep. The assistant is told never to read the p
 
 - The first commit contains raw data in git history (see Step 0).
 - Monthly invoices cannot be VAT-checked (customers without country).
-- Next: Step 3f, import the newsletter list and unsubscribe e-mails.
+- Next: Step 3g, import_all and the cleaning report.
 
 
