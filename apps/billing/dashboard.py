@@ -11,6 +11,7 @@ from apps.orders.models import Order
 
 from .models import Invoice
 from .numbering import NUMBER_RE, find_gaps_and_duplicates
+from .reminders import needs_follow_up
 
 
 def collect(as_of):
@@ -39,8 +40,12 @@ def collect(as_of):
         .order_by("order_date")
     )
 
+    follow_up = needs_follow_up(as_of)
+
     return {
         "as_of": as_of,
+        "follow_up_count": follow_up.count(),
+        "follow_up": list(follow_up.select_related("customer")[:50]),
         "unverified_discount_count": unverified_discounts,
         "new_web_order_count": new_web_orders.count(),
         "new_web_orders": list(new_web_orders[:50]),

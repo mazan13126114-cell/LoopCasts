@@ -14,7 +14,20 @@
   <div class="stat {% if gaps or duplicates %}bad{% endif %}"><div class="value">{{ gaps|length }} / {{ duplicates|length }}</div>Invoice number gaps / duplicates</div>
   <div class="stat {% if unverified_discount_count %}warn{% endif %}"><div class="value">{{ unverified_discount_count }}</div>Discounts claimed but not verifiable</div>
   <div class="stat {% if new_web_order_count %}warn{% endif %}"><div class="value">{{ new_web_order_count }}</div>Web orders awaiting payment</div>
+  <div class="stat {% if follow_up_count %}bad{% endif %}"><div class="value">{{ follow_up_count }}</div>Invoices needing a personal follow-up</div>
 </div>
+
+<h2>Invoices needing a personal follow-up <span class="muted">(2 automatic reminders sent, or on hold)</span></h2>
+<table class="table">
+  <thead><tr><th>Number</th><th>Date</th><th>Customer</th><th class="num">Total</th><th>Reason</th></tr></thead>
+  <tbody>
+  {% for inv in follow_up %}
+    <tr><td><a href="/admin/billing/invoice/{{ inv.pk }}/change/">{{ inv.number }}</a></td><td>{{ inv.issue_date|date:"d/m/Y" }}</td>
+      <td>{{ inv.customer_name_snapshot }}</td><td class="num">&euro; {{ inv.total }}</td>
+      <td>{% if inv.reminders_on_hold %}on hold (dispute or check){% else %}third reminder: contact personally{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5">Nothing to follow up.</td></tr>{% endfor %}
+  </tbody>
+</table>
 
 <h2>New web orders <span class="muted">(not paid yet — click to open in admin)</span></h2>
 <table class="table">

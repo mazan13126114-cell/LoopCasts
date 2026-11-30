@@ -38,6 +38,14 @@ def reference_for_invoice(invoice_number: str) -> str:
     return make_reference(int(year) * 10000 + int(seq))
 
 
+def reference_or_blank(invoice_number: str) -> str:
+    """Reference for a yearly number (2026-0029); '' for numbers without one, such as monthly M26-01-001."""
+    try:
+        return reference_for_invoice(invoice_number)
+    except ValueError:
+        return ""
+
+
 def invoice_number_from_reference(digits: str):
     """Reverse of reference_for_invoice. Returns '2026-0029' or None."""
     base = int(digits[:10])

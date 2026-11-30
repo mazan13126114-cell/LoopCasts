@@ -26,6 +26,8 @@ class Invoice(models.Model):
     legacy_sheet = models.CharField(max_length=20, blank=True)
     legacy_reference = models.CharField(max_length=60, blank=True, help_text="Sheet and row in the old register, for idempotent imports.")
     remark = models.TextField(blank=True)
+    reminders_on_hold = models.BooleanField(
+        default=False, help_text="Tick for a dispute or a payment being checked: no automatic reminders are sent.")
 
     class Meta:
         ordering = ["-issue_date", "-number"]
@@ -68,3 +70,24 @@ class Payment(models.Model):
 
     def __str__(self):
         return f"{self.booking_date} {self.amount}"
+
+
+class Reminder(models.Model):
+    """One reminder e-mail sent by the n8n daily workflow (overdue invoice or renewal notice)."""
+
+    KIND_CHOICES = [("invoice", "Overdue invoice"), ("renewal", "Renewal notice")]
+
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES)
+    invoice = models.ForeignKey(Invoice, null=True, blank=True, on_delete=models.CASCADE, related_name="reminders")
+    account = models.ForeignKey("accounts.Account", null=True, blank=True, on_delete=models.CASCADE, related_name="reminders")
+    period_end = models.DateField(null=True, blank=True, help_text="Renewals: the account end date the notice was about.")
+    number = models.PositiveSmallIntegerField(help_text="1 = first reminder, 2 = second.")
+    sent_on = models.DateField()
+    test_mode = models.BooleanField(default=False, help_text="Sent to the test mailbox, not to the customer.")
+
+    class Meta:
+        ordering = ["-sent_on", "-id"]
+
+    def __str__(self):
+        target = self.invoice.number if self.invoice_id else f"account {self.account_id}"
+        return f"{self.get_kind_display()} #{self.number} {target} {self.sent_on}"

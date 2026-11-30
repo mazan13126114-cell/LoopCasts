@@ -5,18 +5,22 @@ from django.shortcuts import get_object_or_404, redirect, render
 from apps.accounts.services import set_password_link
 from apps.billing.models import Invoice
 from apps.billing.payment_link import invoice_id_from_token, payment_url
-from apps.billing.reference import reference_for_invoice
+from apps.billing.reference import reference_or_blank
 from apps.billing.services import InvoiceError, create_invoice, mark_invoice_paid
 
 from .forms import OrderForm
-from .models import Order
+from .models import Order, Product
 from .services import create_pending_order
 
 SESSION_KEY = "last_order_id"
 
 
 def order_form(request):
-    form = OrderForm(request.POST or None)
+    initial = {}
+    product = Product.objects.filter(code=request.GET.get("product", "")).first()
+    if product:
+        initial["product"] = product.pk  # renewal e-mails link to /order/?product=yearly
+    form = OrderForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         order = create_pending_order(form.cleaned_data)
         create_invoice(order)  # invoiced straight away; n8n e-mails it to the customer
@@ -44,7 +48,7 @@ def invoice_pay(request, token):
         raise Http404
     invoice = get_object_or_404(Invoice.objects.select_related("order__product", "order__course", "customer"), pk=invoice_id)
     ctx = {
-        "invoice": invoice, "reference": reference_for_invoice(invoice.number),
+        "invoice": invoice, "reference": reference_or_blank(invoice.number) or invoice.number,
         "iban": settings.COMPANY_IBAN, "bic": settings.COMPANY_BIC,
         "emails_on": bool(settings.N8N_PAYMENT_WEBHOOK),
     }

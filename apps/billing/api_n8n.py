@@ -1,0 +1,88 @@
+"""Small API for n8n under /api/n8n/, protected by a bearer key (N8N_API_KEY)."""
+import hmac
+import json
+from functools import wraps
+
+from django.conf import settings
+from django.http import JsonResponse
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_GET, require_POST
+
+from . import reminders
+from .notify import absolute
+from .payment_link import payment_url
+from .reference import reference_or_blank
+
+
+def require_api_key(view):
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        key = settings.N8N_API_KEY
+        if not key:
+            return JsonResponse({"error": "API disabled: N8N_API_KEY is not set"}, status=503)
+        auth = request.headers.get("Authorization", "")
+        if not auth.startswith("Bearer ") or not hmac.compare_digest(auth[7:].strip(), key):
+            return JsonResponse({"error": "Unauthorized"}, status=401)
+        return view(request, *args, **kwargs)
+    return csrf_exempt(wrapper)
+
+
+def _test_note(email):
+    return "" if settings.REMINDERS_LIVE else f"TEST MODE - this would have gone to {reminders.mask_email(email)}"
+
+
+@require_api_key
+@require_GET
+def reminders_due(request):
+    if not settings.REMINDERS_LIVE and not settings.REMINDERS_TEST_EMAIL:
+        return JsonResponse({"error": "Test mode is on but REMINDERS_TEST_EMAIL is empty"}, status=503)
+    today = timezone.localdate()
+    invoices = [{
+        "invoice_id": inv.pk,
+        "invoice_number": inv.number,
+        "issue_date": inv.issue_date.strftime("%d/%m/%Y"),
+        "days_overdue": (today - inv.issue_date).days,
+        "total": f"{inv.total:.2f}",
+        "payment_reference": reference_or_blank(inv.number),
+        "payment_url": payment_url(inv),
+        "reminder_number": inv.sent + 1,
+        "send_to": reminders.recipient(inv.customer.email),
+        "test_note": _test_note(inv.customer.email),
+    } for inv in reminders.invoices_due(today)]
+    renewals = [{
+        "account_id": acc.pk,
+        "product_name": acc.product.name,
+        "end_date": acc.end_date.strftime("%d/%m/%Y"),
+        "days_left": (acc.end_date - today).days,
+        "notice_number": acc.notice_number,
+        "renew_url": absolute(reverse("order_form")) + f"?product={acc.product.code}",
+        "send_to": reminders.recipient(acc.customer.email),
+        "test_note": _test_note(acc.customer.email),
+    } for acc in reminders.renewals_due(today)]
+    return JsonResponse({
+        "date": today.isoformat(),
+        "test_mode": reminders.test_mode(),
+        "invoices": invoices,
+        "renewals": renewals,
+        "counts": {"invoices": len(invoices), "renewals": len(renewals)},
+        "needs_personal_follow_up": reminders.needs_follow_up(today).count(),
+    })
+
+
+@require_api_key
+@require_POST
+def reminder_sent(request):
+    try:
+        body = json.loads(request.body or b"{}")
+        kind, target_id = body["kind"], int(body["id"])
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({"error": 'Send JSON like {"kind": "invoice", "id": 41}'}, status=400)
+    try:
+        reminder, created = reminders.record(kind, target_id, timezone.localdate())
+    except LookupError as exc:
+        return JsonResponse({"error": str(exc)}, status=404)
+    except ValueError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    return JsonResponse({"recorded": True, "already_recorded": not created, "reminder_number": reminder.number})
