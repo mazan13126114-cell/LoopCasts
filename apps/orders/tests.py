@@ -67,7 +67,7 @@ def test_belgian_private_person_pays_21_percent(client):
     assert resp.status_code == 302 and resp.url == reverse("order_confirmation")
     o = Order.objects.get()
     assert (o.vat_rate, o.vat_amount, o.total, o.reverse_charge, o.status, o.source) == (
-        Decimal("21.00"), Decimal("31.29"), Decimal("180.29"), False, "pending", "web")
+        Decimal("21.00"), Decimal("31.29"), Decimal("180.29"), False, "invoiced", "web")
     assert o.customer.email == "test@example.com"
     page = client.get(reverse("order_confirmation"))
     assert b"180.29" in page.content and b"31.29" in page.content
@@ -330,7 +330,7 @@ def test_web_order_appears_on_dashboard(admin_client):
 
     from apps.orders.models import Order
     order = Order.objects.get(source="web")
-    assert order.status == "pending"
+    assert order.status == "invoiced"
 
     dash = admin_client.get(reverse("dashboard"))
     assert dash.status_code == 200
@@ -352,4 +352,4 @@ def test_web_order_saves_customer_and_order(client):
     assert resp.status_code == 302
 
     assert Customer.objects.filter(email="new@example.com").count() == 1
-    assert Order.objects.filter(source="web", status="pending").count() == 1
+    assert Order.objects.filter(source="web", status="invoiced").count() == 1

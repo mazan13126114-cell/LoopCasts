@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Pay invoice {{ invoice.number }} - LoopCasts{% endblock %}
+{% block content %}
+<h1>Invoice {{ invoice.number }}</h1>
+
+{% if error %}<p class="note">{{ error }}</p>{% endif %}
+
+{% if just_paid %}
+  <p class="note"><strong>Payment confirmed. Thank you!</strong> Your account is now active.</p>
+  {% if emails_on %}
+    <p>We have e-mailed you your receipt and a link to set your password.</p>
+  {% elif set_password_url %}
+    <p>Set your password here (the link works once): <a href="{{ set_password_url }}">{{ set_password_url }}</a></p>
+  {% endif %}
+{% elif invoice.status != "open" %}
+  <p class="note">This invoice is already {{ invoice.get_status_display|lower }}. Nothing more to do.</p>
+{% else %}
+  <table class="table summary">
+    <tr><th>Amount to pay</th><td class="num">&euro; {{ invoice.total }}</td></tr>
+    <tr><th>Bank</th><td>KBC</td></tr>
+    <tr><th>IBAN</th><td>{{ iban }}</td></tr>
+    <tr><th>BIC</th><td>{{ bic }}</td></tr>
+    <tr><th>Structured reference</th><td><strong>{{ reference }}</strong></td></tr>
+  </table>
+  <form method="post">{% csrf_token %}
+    <button type="submit">Pay &euro; {{ invoice.total }}</button>
+  </form>
+  <p class="muted">Prototype: no real money moves. In production this button is replaced by a confirmation from the bank or payment provider.</p>
+{% endif %}
+{% endblock %}

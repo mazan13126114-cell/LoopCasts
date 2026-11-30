@@ -132,7 +132,12 @@ DEMO_MODE = env_bool("DEMO_MODE", False)
 COMPANY_NAME = os.environ.get("COMPANY_NAME", "LoopCasts")
 COMPANY_ADDRESS = os.environ.get("COMPANY_ADDRESS", "Example street 1, 9000 Gent, Belgium")
 COMPANY_VAT = os.environ.get("COMPANY_VAT", "BE0000.000.000")
-COMPANY_IBAN = os.environ.get("COMPANY_IBAN", "BE00 0000 0000 0000")
+COMPANY_IBAN = os.environ.get("COMPANY_IBAN", "BE00 1234 5678 9012")
+COMPANY_BIC = os.environ.get("COMPANY_BIC", "KREDBEBB")
+
+# n8n webhooks that send the invoice and payment e-mails. Empty = no webhook is called.
+N8N_INVOICE_WEBHOOK = os.environ.get("N8N_INVOICE_WEBHOOK", "")
+N8N_PAYMENT_WEBHOOK = os.environ.get("N8N_PAYMENT_WEBHOOK", "")
 
 # E-mail: the console backend prints messages (including set-password links) in the terminal.
 EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")

@@ -1,15 +1,21 @@
 """Invoice workflow: create an invoice for an order, and register that it was paid."""
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 
-from apps.accounts.services import activate_account
+from apps.accounts.services import activate_account, set_password_link
 
+from . import notify as n8n
 from .models import Invoice
 from .numbering import next_invoice_number
-from .pdf import render_invoice_pdf
+from .payment_link import payment_url
+from .pdf import render_invoice_pdf, render_receipt_pdf
+from .reference import reference_for_invoice
 
 
 class InvoiceError(Exception):
@@ -39,12 +45,24 @@ def create_invoice(order, today=None):
         amount_excl=order.price_excl, vat=order.vat_amount, total=order.total, status="open",
     )
     invoice.save()
-    pdf = render_invoice_pdf(invoice, customer, describe_order(order), order=order)
+    pay_url = payment_url(invoice)
+    pdf = render_invoice_pdf(invoice, customer, describe_order(order), order=order, pay_url=pay_url)
     invoice.pdf.save(f"{invoice.number}.pdf", ContentFile(pdf), save=True)
     order.status = "invoiced"
     order.invoice_nr = invoice.number
     order.save(update_fields=["status", "invoice_nr"])
+    reference = reference_for_invoice(invoice.number)
+    transaction.on_commit(lambda: n8n.send_invoice_email(invoice, pay_url, reference))
     return invoice
+
+
+def save_receipt(invoice, description):
+    """Write the receipt PDF to media/receipts/ and return its absolute URL."""
+    path = f"receipts/{invoice.number}.pdf"
+    if default_storage.exists(path):
+        default_storage.delete(path)
+    path = default_storage.save(path, ContentFile(render_receipt_pdf(invoice, description)))
+    return n8n.absolute(default_storage.url(path))
 
 
 @transaction.atomic
@@ -70,4 +88,10 @@ def mark_invoice_paid(invoice, paid_date=None, amount=None, notify=True):
         order.status = "paid"
         order.save(update_fields=["status"])
         account = activate_account(order, start=paid_date, notify=notify)
+        if settings.N8N_PAYMENT_WEBHOOK:
+            description = describe_order(order)
+            receipt_url = save_receipt(invoice, description)
+            user = order.customer.user
+            password_url = set_password_link(user) if user and not user.has_usable_password() else n8n.absolute(reverse("login"))
+            transaction.on_commit(lambda: n8n.send_payment_email(invoice, description, password_url, receipt_url))
     return invoice, account

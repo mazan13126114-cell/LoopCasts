@@ -1,0 +1,69 @@
+from unittest.mock import patch
+
+import pytest
+from django.core.files.storage import default_storage
+from django.urls import reverse
+
+from apps.accounts.models import Account
+from apps.billing.models import Invoice
+from apps.billing.payment_link import payment_token
+from apps.orders.models import Product
+
+pytestmark = pytest.mark.django_db
+
+WEBHOOKS = {"N8N_INVOICE_WEBHOOK": "http://n8n.test/invoice", "N8N_PAYMENT_WEBHOOK": "http://n8n.test/payment"}
+
+
+def place_order(client, email="pay@example.com"):
+    return client.post(reverse("order_form"), {
+        "name": "Pay Person", "email": email, "product": Product.objects.get(code="yearly").pk,
+        "customer_type": "private", "address": "Street 1", "country": "BE",
+    })
+
+
+def test_order_creates_invoice_and_calls_invoice_webhook(client, settings, django_capture_on_commit_callbacks):
+    settings.N8N_INVOICE_WEBHOOK, settings.N8N_PAYMENT_WEBHOOK = WEBHOOKS["N8N_INVOICE_WEBHOOK"], WEBHOOKS["N8N_PAYMENT_WEBHOOK"]
+    with patch("apps.billing.notify.post_webhook") as hook, django_capture_on_commit_callbacks(execute=True):
+        place_order(client)
+    inv = Invoice.objects.get()
+    assert inv.status == "open" and inv.pdf
+    url, payload = hook.call_args.args
+    assert url == "http://n8n.test/invoice"
+    assert payload["invoice_number"] == inv.number and payload["customer_email"] == "pay@example.com"
+    assert "/order/pay/" in payload["payment_url"] and payload["payment_reference"].startswith("+++")
+    assert b"Go to payment" in client.get(reverse("order_confirmation")).content
+
+
+def test_bad_token_is_404(client):
+    assert client.get(reverse("invoice_pay", args=["forged-token"])).status_code == 404
+
+
+def test_pay_button_marks_paid_activates_account_and_sends_receipt(client, settings, django_capture_on_commit_callbacks):
+    settings.N8N_INVOICE_WEBHOOK, settings.N8N_PAYMENT_WEBHOOK = WEBHOOKS["N8N_INVOICE_WEBHOOK"], WEBHOOKS["N8N_PAYMENT_WEBHOOK"]
+    with patch("apps.billing.notify.post_webhook"):
+        place_order(client)
+    inv = Invoice.objects.get()
+    url = reverse("invoice_pay", args=[payment_token(inv)])
+    assert b"Pay" in client.get(url).content
+    with patch("apps.billing.notify.post_webhook") as hook, django_capture_on_commit_callbacks(execute=True):
+        resp = client.post(url)
+    assert b"Payment confirmed" in resp.content
+    inv.refresh_from_db()
+    assert inv.status == "paid"
+    assert Account.objects.get(customer=inv.customer).active
+    hook_url, payload = hook.call_args.args
+    assert hook_url == "http://n8n.test/payment"
+    assert "/accounts/set-password/" in payload["set_password_url"]
+    assert payload["receipt_url"].endswith(f"receipts/{inv.number}.pdf")
+    assert default_storage.exists(f"receipts/{inv.number}.pdf")
+    # paying twice does nothing
+    resp = client.post(url)
+    assert b"already" in resp.content and Account.objects.filter(customer=inv.customer).count() == 1
+
+
+def test_without_n8n_the_page_shows_the_password_link(client, settings):
+    settings.N8N_INVOICE_WEBHOOK = settings.N8N_PAYMENT_WEBHOOK = ""
+    place_order(client)
+    inv = Invoice.objects.get()
+    resp = client.post(reverse("invoice_pay", args=[payment_token(inv)]))
+    assert b"/accounts/set-password/" in resp.content

@@ -2,8 +2,12 @@
 {% block title %}Order received - LoopCasts{% endblock %}
 {% block content %}
 <h1>Thank you, your order is received</h1>
-<p>We have saved your order as <strong>pending</strong>. You will receive an invoice with the payment details by e-mail.
-Your access starts when the payment has arrived.</p>
+{% if invoice %}
+<p>Your invoice <strong>{{ invoice.number }}</strong> has been created and e-mailed to you. Your access starts as soon as it is paid.</p>
+{% if pay_url %}<p><a class="button" href="{{ pay_url }}">Go to payment</a></p>{% endif %}
+{% else %}
+<p>We have saved your order. You will receive an invoice with the payment details by e-mail.</p>
+{% endif %}
 
 <table class="table summary">
   <tr><th>Product</th><td>{{ order.product.name }}{% if order.course %} - {{ order.course.title }}{% endif %}</td></tr>

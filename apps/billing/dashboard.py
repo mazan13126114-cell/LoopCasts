@@ -34,7 +34,7 @@ def collect(as_of):
 
     # Web orders waiting for a staff action (no invoice yet).
     new_web_orders = (
-        Order.objects.filter(status="pending", source="web")
+        Order.objects.filter(status__in=("pending", "invoiced"), source="web")
         .select_related("customer", "product")
         .order_by("order_date")
     )
