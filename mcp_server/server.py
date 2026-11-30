@@ -575,5 +575,9 @@ The demo runs on entirely fake data.
 # Entry point (stdio transport)
 # ---------------------------------------------------------------------------
 
+from mcp_server import write_tools  # noqa: E402
+
+write_tools.register(mcp)
+
 if __name__ == "__main__":
     mcp.run()
