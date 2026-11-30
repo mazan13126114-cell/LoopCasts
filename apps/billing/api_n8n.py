@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
-from . import reminders
+from . import bot, reminders
 from .notify import absolute
 from .payment_link import payment_url
 from .reference import reference_or_blank
@@ -86,3 +86,17 @@ def reminder_sent(request):
     except ValueError as exc:
         return JsonResponse({"error": str(exc)}, status=400)
     return JsonResponse({"recorded": True, "already_recorded": not created, "reminder_number": reminder.number})
+
+
+@require_api_key
+@require_POST
+def telegram_bot(request):
+    try:
+        body = json.loads(request.body or b"{}")
+        chat_id, text = str(body["chat_id"]), str(body.get("text", ""))
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({"error": 'Send JSON like {"chat_id": 123, "text": "/help"}'}, status=400)
+    allowed = settings.TELEGRAM_ALLOWED_CHAT_ID
+    if not allowed or not hmac.compare_digest(chat_id, allowed):
+        return JsonResponse({"error": "This chat is not allowed"}, status=403)
+    return JsonResponse({"reply": bot.handle(text, timezone.localdate())})

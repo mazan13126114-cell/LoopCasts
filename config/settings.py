@@ -145,6 +145,8 @@ N8N_API_KEY = os.environ.get("N8N_API_KEY", "")
 REMINDERS_LIVE = env_bool("REMINDERS_LIVE", False)
 REMINDERS_TEST_EMAIL = os.environ.get("REMINDERS_TEST_EMAIL", "")
 REMINDERS_DAILY_CAP = int(os.environ.get("REMINDERS_DAILY_CAP", "20"))
+# Telegram bot: only this Telegram user/chat id gets answers. Empty = bot refuses everyone.
+TELEGRAM_ALLOWED_CHAT_ID = os.environ.get("TELEGRAM_ALLOWED_CHAT_ID", "").strip()
 
 # E-mail: the console backend prints messages (including set-password links) in the terminal.
 EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
