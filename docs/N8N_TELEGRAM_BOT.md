@@ -7,12 +7,16 @@ n8n at http://localhost:5678. Other LoopCasts workflows already exist; do not to
 Build ONE new workflow: **LoopCasts - Telegram Bot**. It only passes messages between Telegram and Django.
 Django decides the answer. The bot is read-only: no command changes any data.
 
-## Before you start (I do this, you wait for me)
-1. In Telegram I open **@BotFather**, send `/newbot`, choose a name, and get a **bot token**.
-2. In Telegram I open **@userinfobot** and get my **user id** (a number). I put it in my Django `.env` as
-   `TELEGRAM_ALLOWED_CHAT_ID=<my id>` and restart Django.
-3. Ask me for the bot token and store it ONLY in an n8n credential of type **Telegram API** named `LoopCasts Bot`.
-4. Reuse the existing Header Auth credential **LoopCasts API** for the Django call (do not create a new one).
+## Already done
+- The bot exists (made with @BotFather) and my Telegram user id is set in Django.
+- n8n runs behind a Cloudflare tunnel (started with `WEBHOOK_URL`), so Telegram can reach the trigger over HTTPS.
+  Check: the Telegram Trigger node should show a webhook URL starting with `https://...trycloudflare.com`.
+  If it shows `http://localhost`, stop and tell me.
+
+## Credentials
+- Ask me for the bot token and store it ONLY in an n8n credential of type **Telegram API** named `LoopCasts Bot`
+  (Access Token field). If a credential with that name already exists, reuse it.
+- Reuse the existing Header Auth credential **LoopCasts API** for the Django call (do not create a new one).
 
 ## Django API the workflow uses
 POST http://127.0.0.1:8000/api/n8n/bot/ with credential `LoopCasts API`, JSON body:
