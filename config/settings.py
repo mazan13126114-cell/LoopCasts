@@ -150,6 +150,8 @@ N8N_API_KEY = os.environ.get("N8N_API_KEY", "")
 REMINDERS_LIVE = env_bool("REMINDERS_LIVE", False)
 REMINDERS_TEST_EMAIL = os.environ.get("REMINDERS_TEST_EMAIL", "")
 REMINDERS_DAILY_CAP = int(os.environ.get("REMINDERS_DAILY_CAP", "20"))
+# false (default): the daily n8n run only counts ended subscriptions; switch them off with `manage.py expire_accounts`.
+ACCOUNTS_EXPIRE_AUTOMATIC = env_bool("ACCOUNTS_EXPIRE_AUTOMATIC", False)
 # Telegram bot: only this Telegram user/chat id gets answers. Empty = bot refuses everyone.
 TELEGRAM_ALLOWED_CHAT_ID = os.environ.get("TELEGRAM_ALLOWED_CHAT_ID", "").strip()
 

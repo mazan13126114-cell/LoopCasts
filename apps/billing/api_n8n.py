@@ -120,6 +120,12 @@ def expire_accounts(request):
     if not settings.REMINDERS_LIVE and not settings.REMINDERS_TEST_EMAIL:
         return JsonResponse({"error": "Test mode is on but REMINDERS_TEST_EMAIL is empty"}, status=503)
     today = timezone.localdate()
+    if not settings.ACCOUNTS_EXPIRE_AUTOMATIC:
+        from apps.accounts.services import expire_accounts as count_due
+        return JsonResponse({"date": today.isoformat(), "test_mode": reminders.test_mode(), "automatic": False,
+                             "deactivated": f"0 (report only: {count_due(today, dry_run=True)} are past their end date; "
+                                            "run manage.py expire_accounts to switch them off)",
+                             "emails": [], "counts": {"emails": 0}})
     count, accounts = reminders.expire_due_accounts(today)
     emails = [{
         "account_id": acc.pk,

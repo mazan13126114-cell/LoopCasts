@@ -135,7 +135,8 @@ def test_api_record_bad_input(client):
     assert client.post(url, {"kind": "other", "id": 1}, content_type="application/json", **auth()).status_code == 400
 
 
-def test_expire_switches_off_all_but_emails_only_recently_ended(client):
+def test_expire_switches_off_all_but_emails_only_recently_ended(client, settings):
+    settings.ACCOUNTS_EXPIRE_AUTOMATIC = True
     recent = make_account("yearly", -3, email="recent@example.com")      # ended 3 days ago
     old = make_account("yearly", -90, email="old@example.com")            # ended long ago
     still = make_account("yearly", 10, email="still@example.com")         # not ended
@@ -155,6 +156,7 @@ def test_expire_switches_off_all_but_emails_only_recently_ended(client):
 
 
 def test_expire_respects_daily_cap_and_needs_key(client, settings):
+    settings.ACCOUNTS_EXPIRE_AUTOMATIC = True
     settings.REMINDERS_DAILY_CAP = 1
     make_account("yearly", -1, email="a1@example.com")
     make_account("team", -2, email="a2@example.com")
@@ -162,3 +164,12 @@ def test_expire_respects_daily_cap_and_needs_key(client, settings):
     with patch("apps.billing.api_n8n.timezone.localdate", return_value=TODAY):
         data = client.post(reverse("api_expire_accounts"), **auth()).json()
     assert data["deactivated"] == 2 and len(data["emails"]) == 1
+
+
+def test_expire_is_report_only_by_default(client, settings):
+    settings.ACCOUNTS_EXPIRE_AUTOMATIC = False
+    acc = make_account("yearly", -3, email="keep@example.com")
+    with patch("apps.billing.api_n8n.timezone.localdate", return_value=TODAY):
+        data = client.post(reverse("api_expire_accounts"), **auth()).json()
+    acc.refresh_from_db()
+    assert acc.active and data["emails"] == [] and "1 are past their end date" in data["deactivated"]
