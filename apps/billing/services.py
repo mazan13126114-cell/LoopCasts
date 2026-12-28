@@ -100,9 +100,12 @@ def mark_invoice_paid(invoice, paid_date=None, amount=None, notify=True):
     if invoice.status == "cancelled":
         raise InvoiceError("invoice is cancelled")
     wrong = amount is not None and Decimal(amount) != invoice.total
-    invoice.status = "paid_wrong_amount" if wrong else "paid"
-    invoice.paid_date = paid_date
-    invoice.save(update_fields=["status", "paid_date"])
+    new_status = "paid_wrong_amount" if wrong else "paid"
+    # Conditional update: of two simultaneous confirmations (e.g. Stripe webhook and the customer's return) only one
+    # can move the invoice out of "open". SQLite ignores select_for_update, so the row lock alone is not enough.
+    if not Invoice.objects.filter(pk=invoice.pk, status="open").update(status=new_status, paid_date=paid_date):
+        raise InvoiceError("invoice is already paid")
+    invoice.status, invoice.paid_date = new_status, paid_date
     account = None
     order = invoice.order
     if order is not None:

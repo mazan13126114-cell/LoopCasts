@@ -141,6 +141,8 @@ N8N_PAYMENT_WEBHOOK = os.environ.get("N8N_PAYMENT_WEBHOOK", "")
 
 # Stripe Checkout. A test key (sk_test_...) simulates payments. Empty = the simulated Pay button is used.
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "").strip()
+# Signing secret of the Stripe webhook (whsec_...). Empty = webhook switched off; the return page still checks.
+STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "").strip()
 
 # API that n8n calls (/api/n8n/). Empty key = API switched off.
 N8N_API_KEY = os.environ.get("N8N_API_KEY", "")

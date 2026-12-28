@@ -100,3 +100,14 @@ def telegram_bot(request):
     if not allowed or not hmac.compare_digest(chat_id, allowed):
         return JsonResponse({"error": "This chat is not allowed"}, status=403)
     return JsonResponse({"reply": bot.handle(text, timezone.localdate())})
+
+
+@csrf_exempt
+@require_POST
+def stripe_webhook(request):
+    """Stripe calls this when a checkout is paid. Signed with STRIPE_WEBHOOK_SECRET; Stripe is asked again before paying."""
+    if not settings.STRIPE_WEBHOOK_SECRET:
+        return JsonResponse({"error": "Stripe webhook not configured"}, status=503)
+    from . import stripe_pay
+    status = stripe_pay.handle_webhook(request.body, request.headers.get("Stripe-Signature", ""))
+    return JsonResponse({"received": status == 200}, status=status)

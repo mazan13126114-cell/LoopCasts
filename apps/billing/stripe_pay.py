@@ -44,12 +44,13 @@ def start_checkout(invoice):
     return session.url
 
 
-def settle(invoice):
-    """Ask Stripe about the invoice's checkout. Marks the invoice paid when Stripe says paid.
-    Returns "paid", "not_paid", "none" or "mismatch"."""
-    if not invoice.checkout_session_id:
+def settle(invoice, session_id=None):
+    """Ask Stripe about the invoice's checkout (the stored one, or `session_id` from a webhook).
+    Marks the invoice paid when Stripe says paid. Returns "paid", "not_paid", "none" or "mismatch"."""
+    session_id = session_id or invoice.checkout_session_id
+    if not session_id:
         return "none"
-    session = _client().v1.checkout.sessions.retrieve(invoice.checkout_session_id)
+    session = _client().v1.checkout.sessions.retrieve(session_id)
     if str(session.metadata["invoice_id"]) != str(invoice.pk):
         return "mismatch"
     if session.payment_status != "paid":
@@ -63,3 +64,20 @@ def settle(invoice):
         return "paid"
     record_payment(invoice, "stripe", f"Stripe {session.id}")
     return "paid"
+
+
+def handle_webhook(payload, signature):
+    """Verify a Stripe webhook and settle the invoice it is about. Returns an HTTP status code for Stripe."""
+    try:
+        event = stripe.Webhook.construct_event(payload, signature, settings.STRIPE_WEBHOOK_SECRET)
+    except (ValueError, stripe.SignatureVerificationError):
+        return 400
+    if event.type not in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
+        return 200
+    from .models import Invoice
+    obj = event.data.object
+    invoice = Invoice.objects.filter(pk=str(obj.metadata["invoice_id"])).first() if obj.metadata else None
+    if invoice is None:
+        return 200
+    settle(invoice, session_id=obj.id)  # fetches the session from Stripe again: the webhook body is not trusted
+    return 200

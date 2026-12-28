@@ -109,3 +109,67 @@ def test_stripe_down_shows_message(client, settings):
     with patch("apps.billing.stripe_pay._client", side_effect=ConnectionError):
         resp = client.post(url)
     assert resp.status_code == 200 and b"could not be opened" in resp.content
+
+
+import hashlib  # noqa: E402
+import hmac  # noqa: E402
+import json  # noqa: E402
+import time  # noqa: E402
+
+SECRET = "whsec_test"
+
+
+def send_webhook(client, session_id, invoice_id, secret=SECRET, kind="checkout.session.completed"):
+    body = json.dumps({"id": "evt_1", "object": "event", "type": kind,
+                       "data": {"object": {"id": session_id, "object": "checkout.session", "metadata": {"invoice_id": str(invoice_id)}}}})
+    t = int(time.time())
+    sig = hmac.new(secret.encode(), f"{t}.{body}".encode(), hashlib.sha256).hexdigest()
+    return client.post(reverse("stripe_webhook"), body, content_type="application/json", HTTP_STRIPE_SIGNATURE=f"t={t},v1={sig}")
+
+
+def test_webhook_pays_without_the_customer_coming_back(client, stripe_fake, settings):
+    settings.STRIPE_WEBHOOK_SECRET = SECRET
+    inv, url = make_invoice(client)
+    client.post(url)
+    stripe_fake.pay("cs_test_1")
+    assert send_webhook(client, "cs_test_1", inv.pk).status_code == 200
+    inv.refresh_from_db()
+    assert inv.status == "paid" and Account.objects.get(customer=inv.customer).active
+    send_webhook(client, "cs_test_1", inv.pk)          # Stripe retries the same event
+    client.get(url + "?return=1")                       # and the customer comes back too
+    assert Payment.objects.filter(matched_invoice=inv).count() == 1
+
+
+def test_webhook_with_bad_signature_is_refused(client, stripe_fake, settings):
+    settings.STRIPE_WEBHOOK_SECRET = SECRET
+    inv, url = make_invoice(client)
+    client.post(url)
+    stripe_fake.pay("cs_test_1")
+    assert send_webhook(client, "cs_test_1", inv.pk, secret="whsec_wrong").status_code == 400
+    inv.refresh_from_db()
+    assert inv.status == "open"
+
+
+def test_webhook_for_unpaid_session_changes_nothing(client, stripe_fake, settings):
+    settings.STRIPE_WEBHOOK_SECRET = SECRET
+    inv, url = make_invoice(client)
+    client.post(url)
+    send_webhook(client, "cs_test_1", inv.pk)  # a forged "completed" event: Stripe itself still says unpaid
+    inv.refresh_from_db()
+    assert inv.status == "open"
+
+
+def test_webhook_off_without_secret(client, settings):
+    settings.STRIPE_WEBHOOK_SECRET = ""
+    assert client.post(reverse("stripe_webhook"), "{}", content_type="application/json").status_code == 503
+
+
+def test_second_confirmation_of_same_invoice_is_refused(client, settings):
+    from apps.billing.services import InvoiceError, mark_invoice_paid
+    settings.STRIPE_SECRET_KEY = ""
+    inv, _ = make_invoice(client)
+    stale = Invoice.objects.get(pk=inv.pk)  # a second request that read the invoice while it was still open
+    mark_invoice_paid(inv, notify=False)
+    with pytest.raises(InvoiceError):
+        mark_invoice_paid(stale, notify=False)
+    assert Account.objects.filter(customer=inv.customer).count() == 1
