@@ -96,7 +96,7 @@ def run(raw_dir, run_id):
         obj, created = NewsletterContact.objects.get_or_create(email=email, defaults={"source": "master list"})
         obj.first_name = d["first_name"] or obj.first_name
         obj.added = d["added"] or obj.added
-        obj.on_send_list = d["sent"]
+        obj.on_send_list = d["sent"] and obj.consent_status != "unsubscribed"  # an old list never re-subscribes anyone
         obj.is_customer = email in customer_emails
         obj.source = obj.source or "master list"
         obj.save()

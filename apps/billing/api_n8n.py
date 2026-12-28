@@ -131,3 +131,22 @@ def expire_accounts(request):
     } for acc in accounts]
     return JsonResponse({"date": today.isoformat(), "test_mode": reminders.test_mode(),
                          "deactivated": count, "emails": emails, "counts": {"emails": len(emails)}})
+
+
+@require_api_key
+@require_POST
+def newsletter_reply(request):
+    """n8n posts each reply from the newsletter reply mailbox; Django decides what it means."""
+    from django.utils.dateparse import parse_datetime
+
+    from apps.marketing.services import handle_reply
+    try:
+        body = json.loads(request.body or b"{}")
+        frm = str(body["from"])
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({"error": 'Send JSON like {"message_id": "...", "from": "...", "subject": "...", "text": "..."}'}, status=400)
+    received = parse_datetime(str(body.get("date") or "")) if body.get("date") else None
+    reply, confirm = handle_reply(str(body.get("message_id") or ""), frm, str(body.get("subject") or ""),
+                                  str(body.get("text") or ""), received)
+    return JsonResponse({"action": reply.action, "send_confirmation": confirm,
+                         "confirm_to": reply.sender if confirm else ""})

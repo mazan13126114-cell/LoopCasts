@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Unsubscribe - LoopCasts{% endblock %}
+{% block content %}
+<h1>Newsletter</h1>
+{% if done %}
+  <p class="note">You are unsubscribed. You will not receive the LoopCasts newsletter any more.</p>
+{% else %}
+  <p>Do you want to stop receiving the LoopCasts newsletter?</p>
+  <form method="post">{% csrf_token %}<button type="submit">Unsubscribe</button></form>
+{% endif %}
+{% endblock %}

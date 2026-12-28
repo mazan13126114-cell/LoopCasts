@@ -17,6 +17,7 @@ urlpatterns = [
     path("bank/", include("apps.billing.urls")),
     path("imports/", include("apps.imports.urls")),
     path("courses/", include("apps.courses.urls")),
+    path("newsletter/", include("apps.marketing.urls")),
     path("api/n8n/", include("apps.billing.urls_api")),
     path("stripe/webhook/", billing_api.stripe_webhook, name="stripe_webhook"),
     path("dashboard/", billing_views.dashboard, name="dashboard"),
