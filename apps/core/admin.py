@@ -1,4 +1,6 @@
 from django.contrib import admin
+from django.contrib.auth import get_user_model
+from django.contrib.auth.admin import UserAdmin
 
 from .models import MCPAudit
 
@@ -14,3 +16,13 @@ class MCPAuditAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+User = get_user_model()
+admin.site.unregister(User)
+
+
+@admin.register(User)
+class NewestFirstUserAdmin(UserAdmin):
+    ordering = ("-date_joined",)
+    list_display = ("username", "email", "is_staff", "is_active", "date_joined")

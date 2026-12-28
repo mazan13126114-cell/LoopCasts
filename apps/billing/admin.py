@@ -7,6 +7,7 @@ from .models import Invoice, InvoiceCounter, Payment, Reminder
 @admin.register(Invoice)
 class InvoiceAdmin(admin.ModelAdmin):
     list_display = ("number", "issue_date", "customer_name_snapshot", "amount_excl", "vat", "total", "status", "paid_date")
+    ordering = ("-id",)  # newest first
     list_filter = ("status", "reminders_on_hold", "legacy_sheet", "issue_date")
     search_fields = ("number", "customer_name_snapshot")
     date_hierarchy = "issue_date"

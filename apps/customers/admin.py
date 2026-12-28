@@ -9,3 +9,4 @@ class CustomerAdmin(admin.ModelAdmin):
     search_fields = ("email", "name", "company", "vat_number")
     list_filter = ("country",)
     date_hierarchy = "created_at"
+    ordering = ("-id",)  # newest first

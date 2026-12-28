@@ -16,6 +16,7 @@ class ProductAdmin(admin.ModelAdmin):
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
     list_display = ("id", "order_date", "customer", "product", "country", "price_excl", "vat_amount", "total", "reverse_charge", "status", "source")
+    ordering = ("-id",)  # newest first
     list_filter = ("status", "source", "product", "country", "reverse_charge")
     search_fields = ("customer__email", "customer__name", "customer__company", "legacy_reference", "invoice_nr", "remark")
     date_hierarchy = "order_date"
