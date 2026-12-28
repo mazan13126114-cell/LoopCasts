@@ -52,8 +52,7 @@ def create_invoice(order, today=None):
     order.invoice_nr = invoice.number
     order.save(update_fields=["status", "invoice_nr"])
     reference = reference_for_invoice(invoice.number)
-    account_url = account_link(customer)  # login exists from the order on; courses unlock after payment
-    transaction.on_commit(lambda: n8n.send_invoice_email(invoice, pay_url, reference, account_url))
+    transaction.on_commit(lambda: n8n.send_invoice_email(invoice, pay_url, reference))
     return invoice
 
 

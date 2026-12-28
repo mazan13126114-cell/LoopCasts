@@ -25,7 +25,7 @@ def post_webhook(url, payload):
         return False
 
 
-def send_invoice_email(invoice, pay_url, reference, account_url=""):
+def send_invoice_email(invoice, pay_url, reference):
     return post_webhook(settings.N8N_INVOICE_WEBHOOK, {
         "customer_email": invoice.customer.email if invoice.customer else "",
         "invoice_number": invoice.number,
@@ -33,7 +33,6 @@ def send_invoice_email(invoice, pay_url, reference, account_url=""):
         "payment_reference": reference,
         "payment_url": pay_url,
         "pdf_url": absolute(invoice.pdf.url) if invoice.pdf else "",
-        "account_url": account_url,
     })
 
 
