@@ -6,7 +6,7 @@ from apps.accounts.services import set_password_link
 from apps.billing.models import Invoice
 from apps.billing.payment_link import invoice_id_from_token, payment_url
 from apps.billing.reference import reference_or_blank
-from apps.billing.services import InvoiceError, create_invoice, mark_invoice_paid
+from apps.billing.services import InvoiceError, create_invoice, mark_invoice_paid, record_payment
 
 from .forms import OrderForm
 from .models import Order, Product
@@ -58,6 +58,7 @@ def invoice_pay(request, token):
         except InvoiceError as exc:
             ctx["error"] = str(exc)
         else:
+            record_payment(invoice, "online", "payment page")
             ctx["invoice"] = invoice
             ctx["just_paid"] = True
             user = None

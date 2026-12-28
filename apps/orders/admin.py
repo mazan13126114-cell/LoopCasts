@@ -2,7 +2,7 @@ from django.contrib import admin, messages
 from django.utils.html import format_html
 
 from apps.accounts.services import set_password_link
-from apps.billing.services import InvoiceError, create_invoice, mark_invoice_paid
+from apps.billing.services import InvoiceError, create_invoice, mark_invoice_paid, record_payment
 
 from .models import Discount, Order, Product
 
@@ -50,6 +50,7 @@ class OrderAdmin(admin.ModelAdmin):
             except InvoiceError as exc:
                 self.message_user(request, f"Order {order.pk}: {exc}", messages.WARNING)
             else:
+                record_payment(invoice, "manual", f"admin: {request.user.get_username()}")
                 done += 1
                 # Show the set-password link in the admin so the customer can log in without email.
                 customer = order.customer

@@ -13,7 +13,7 @@ from django.db import transaction
 from apps.accounts.models import Account
 from apps.accounts.services import set_password_link
 from apps.billing.models import Invoice
-from apps.billing.services import InvoiceError, create_invoice, mark_invoice_paid
+from apps.billing.services import InvoiceError, create_invoice, mark_invoice_paid, record_payment
 from apps.core.models import MCPAudit
 from apps.customers.models import Customer
 from apps.orders.models import Order
@@ -102,6 +102,7 @@ def register(mcp):
             invoice, account = mark_invoice_paid(invoice, notify=False)
         except InvoiceError as exc:
             return {"error": str(exc)}
+        record_payment(invoice, "manual", "Claude (MCP)")
         _audit("mark_invoice_as_paid", invoice, f"invoice {invoice.number} paid")
         result = {"done": True, "invoice_number": invoice.number, "status": invoice.status}
         if account is not None:

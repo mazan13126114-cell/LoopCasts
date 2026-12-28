@@ -52,7 +52,7 @@ class InvoiceCounter(models.Model):
 
 
 class Payment(models.Model):
-    METHOD_CHOICES = [("reference", "Reference"), ("amount_name", "Amount and name"), ("manual", "Manual")]
+    METHOD_CHOICES = [("reference", "Reference"), ("amount_name", "Amount and name"), ("manual", "Manual"), ("online", "Online payment page")]
 
     booking_date = models.DateField()
     amount = models.DecimalField(max_digits=10, decimal_places=2)

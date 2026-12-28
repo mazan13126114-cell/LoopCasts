@@ -5,7 +5,7 @@ from django.core.files.storage import default_storage
 from django.urls import reverse
 
 from apps.accounts.models import Account
-from apps.billing.models import Invoice
+from apps.billing.models import Invoice, Payment
 from apps.billing.payment_link import payment_token
 from apps.orders.models import Product
 
@@ -67,3 +67,22 @@ def test_without_n8n_the_page_shows_the_password_link(client, settings):
     inv = Invoice.objects.get()
     resp = client.post(reverse("invoice_pay", args=[payment_token(inv)]))
     assert b"/accounts/set-password/" in resp.content
+
+
+def test_pay_button_records_a_payment(client, settings):
+    settings.N8N_INVOICE_WEBHOOK = settings.N8N_PAYMENT_WEBHOOK = ""
+    place_order(client)
+    inv = Invoice.objects.get()
+    client.post(reverse("invoice_pay", args=[payment_token(inv)]))
+    p = Payment.objects.get(matched_invoice=inv)
+    assert (p.amount, p.match_method) == (inv.total, "online")
+    client.post(reverse("invoice_pay", args=[payment_token(inv)]))  # paying twice adds nothing
+    assert Payment.objects.filter(matched_invoice=inv).count() == 1
+
+
+def test_admin_mark_paid_records_a_payment(admin_client, client, settings):
+    settings.N8N_INVOICE_WEBHOOK = settings.N8N_PAYMENT_WEBHOOK = ""
+    place_order(client)
+    inv = Invoice.objects.get()
+    admin_client.post(reverse("admin:orders_order_changelist"), {"action": "action_mark_paid", "_selected_action": [inv.order_id]})
+    assert Payment.objects.get(matched_invoice=inv).match_method == "manual"

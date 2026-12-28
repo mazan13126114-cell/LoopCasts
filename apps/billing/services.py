@@ -11,7 +11,7 @@ from django.utils import timezone
 from apps.accounts.services import activate_account, set_password_link
 
 from . import notify as n8n
-from .models import Invoice
+from .models import Invoice, Payment
 from .numbering import next_invoice_number
 from .payment_link import payment_url
 from .pdf import render_invoice_pdf, render_receipt_pdf
@@ -54,6 +54,15 @@ def create_invoice(order, today=None):
     reference = reference_for_invoice(invoice.number)
     transaction.on_commit(lambda: n8n.send_invoice_email(invoice, pay_url, reference))
     return invoice
+
+
+def record_payment(invoice, method, source):
+    """Payment row for a payment that did not come from a bank file (online page, admin, Claude)."""
+    return Payment.objects.create(
+        booking_date=invoice.paid_date or timezone.localdate(), amount=invoice.total,
+        counterparty_name=invoice.customer_name_snapshot, message=f"Invoice {invoice.number}",
+        matched_invoice=invoice, match_method=method, imported_from=source,
+    )
 
 
 def save_receipt(invoice, description):

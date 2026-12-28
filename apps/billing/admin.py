@@ -23,7 +23,8 @@ class InvoiceAdmin(admin.ModelAdmin):
 
 @admin.register(Payment)
 class PaymentAdmin(admin.ModelAdmin):
-    list_display = ("booking_date", "amount", "counterparty_name", "matched_invoice", "match_method")
+    list_display = ("booking_date", "amount", "counterparty_name", "matched_invoice", "match_method", "imported_from")
+    ordering = ("-id",)  # newest first
     list_filter = ("match_method", "booking_date")
     search_fields = ("counterparty_name", "message", "matched_invoice__number")
     date_hierarchy = "booking_date"
