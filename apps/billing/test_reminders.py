@@ -133,3 +133,32 @@ def test_api_record_bad_input(client):
     assert client.post(url, "nope", content_type="application/json", **auth()).status_code == 400
     assert client.post(url, {"kind": "invoice", "id": 999}, content_type="application/json", **auth()).status_code == 404
     assert client.post(url, {"kind": "other", "id": 1}, content_type="application/json", **auth()).status_code == 400
+
+
+def test_expire_switches_off_all_but_emails_only_recently_ended(client):
+    recent = make_account("yearly", -3, email="recent@example.com")      # ended 3 days ago
+    old = make_account("yearly", -90, email="old@example.com")            # ended long ago
+    still = make_account("yearly", 10, email="still@example.com")         # not ended
+    renewed = make_account("yearly", -2, email="renewed@example.com")
+    make_account("yearly", 300, email="renewed@example.com")              # same customer renewed
+    with patch("apps.billing.api_n8n.timezone.localdate", return_value=TODAY):
+        data = client.post(reverse("api_expire_accounts"), **auth()).json()
+        again = client.post(reverse("api_expire_accounts"), **auth()).json()
+    for a in (recent, old, still, renewed):
+        a.refresh_from_db()
+    assert (recent.active, old.active, still.active, renewed.active) == (False, False, True, False)
+    assert data["deactivated"] == 3 and [e["account_id"] for e in data["emails"]] == [recent.pk]
+    e = data["emails"][0]
+    assert e["send_to"] == "tester@example.org" and "r***@example.com" in e["test_note"] and "?product=yearly" in e["renew_url"]
+    assert again["deactivated"] == 0 and again["emails"] == []
+    assert Reminder.objects.filter(kind="expired").count() == 1
+
+
+def test_expire_respects_daily_cap_and_needs_key(client, settings):
+    settings.REMINDERS_DAILY_CAP = 1
+    make_account("yearly", -1, email="a1@example.com")
+    make_account("team", -2, email="a2@example.com")
+    assert client.post(reverse("api_expire_accounts")).status_code == 401
+    with patch("apps.billing.api_n8n.timezone.localdate", return_value=TODAY):
+        data = client.post(reverse("api_expire_accounts"), **auth()).json()
+    assert data["deactivated"] == 2 and len(data["emails"]) == 1

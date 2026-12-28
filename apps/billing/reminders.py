@@ -113,3 +113,36 @@ def record(kind, target_id, today):
         return Reminder.objects.create(kind="renewal", account=account, period_end=account.end_date,
                                        number=same_period.count() + 1, sent_on=today, test_mode=test_mode()), True
     raise ValueError("kind must be 'invoice' or 'renewal'")
+
+
+EXPIRED_NOTICE_DAYS = 7
+
+
+def expire_due_accounts(today, cap=None):
+    """Switch off every active account whose end date has passed, and return the ones to e-mail.
+
+    Only accounts that ended in the last 7 days get an e-mail (older ones are long-forgotten data); a customer
+    with another active account for the same product is not e-mailed. Each e-mail is recorded once.
+    """
+    from django.db import transaction
+
+    from apps.accounts.models import Account
+
+    cap = settings.REMINDERS_DAILY_CAP if cap is None else cap
+    with transaction.atomic():
+        due = list(Account.objects.select_for_update().filter(active=True, end_date__lt=today)
+                   .select_related("customer", "product").order_by("-end_date", "id"))
+        Account.objects.filter(pk__in=[a.pk for a in due], active=True).update(active=False)
+        notify = []
+        for acc in due:
+            if len(notify) >= cap or acc.end_date < today - timedelta(days=EXPIRED_NOTICE_DAYS):
+                continue
+            if not acc.customer.email or not acc.product:
+                continue
+            still_active = Account.objects.filter(customer=acc.customer, product=acc.product, active=True).exists()
+            already = Reminder.objects.filter(kind="expired", account=acc, period_end=acc.end_date).exists()
+            if still_active or already:
+                continue
+            Reminder.objects.create(kind="expired", account=acc, period_end=acc.end_date, number=1, sent_on=today, test_mode=test_mode())
+            notify.append(acc)
+    return len(due), notify

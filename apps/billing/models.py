@@ -76,7 +76,7 @@ class Payment(models.Model):
 class Reminder(models.Model):
     """One reminder e-mail sent by the n8n daily workflow (overdue invoice or renewal notice)."""
 
-    KIND_CHOICES = [("invoice", "Overdue invoice"), ("renewal", "Renewal notice")]
+    KIND_CHOICES = [("invoice", "Overdue invoice"), ("renewal", "Renewal notice"), ("expired", "Subscription ended")]
 
     kind = models.CharField(max_length=10, choices=KIND_CHOICES)
     invoice = models.ForeignKey(Invoice, null=True, blank=True, on_delete=models.CASCADE, related_name="reminders")

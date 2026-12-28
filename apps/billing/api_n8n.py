@@ -111,3 +111,23 @@ def stripe_webhook(request):
     from . import stripe_pay
     status = stripe_pay.handle_webhook(request.body, request.headers.get("Stripe-Signature", ""))
     return JsonResponse({"received": status == 200}, status=status)
+
+
+@require_api_key
+@require_POST
+def expire_accounts(request):
+    """Daily: switch off ended subscriptions; returns the customers to e-mail that their subscription ended."""
+    if not settings.REMINDERS_LIVE and not settings.REMINDERS_TEST_EMAIL:
+        return JsonResponse({"error": "Test mode is on but REMINDERS_TEST_EMAIL is empty"}, status=503)
+    today = timezone.localdate()
+    count, accounts = reminders.expire_due_accounts(today)
+    emails = [{
+        "account_id": acc.pk,
+        "product_name": acc.product.name,
+        "end_date": acc.end_date.strftime("%d/%m/%Y"),
+        "renew_url": absolute(reverse("order_form")) + f"?product={acc.product.code}",
+        "send_to": reminders.recipient(acc.customer.email),
+        "test_note": _test_note(acc.customer.email),
+    } for acc in accounts]
+    return JsonResponse({"date": today.isoformat(), "test_mode": reminders.test_mode(),
+                         "deactivated": count, "emails": emails, "counts": {"emails": len(emails)}})
