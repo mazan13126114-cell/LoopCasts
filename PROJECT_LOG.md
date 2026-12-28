@@ -561,6 +561,14 @@ MCP is a bit like a REST API, but designed for AI assistants instead of web brow
 - STUDENT discount: about 10 orders mention "student, discount? ask M." — no percentage, left inactive.
 - SUMMER26: 20% from the 2026-06-25 newsletter; dates set accordingly.
 
+### Step 14 - Real payment check with Mollie (test mode)
+- **Date / commit**: 2026-12-28 / (this commit)
+- **What I did and why**: The simulated Pay button is replaced by Mollie, the Belgian payment provider. The invoice e-mail link opens our payment page; "Pay with Mollie" sends the customer to Mollie's checkout, and when they come back Django asks Mollie itself whether the payment is paid. This is the automatic version of what Marieke did by hand: checking that the money arrived before giving access.
+- **Files**: `apps/billing/mollie_pay.py`, `apps/orders/views.py` + `templates/orders/invoice_pay.html`, `Invoice.mollie_payment_id` (migration 0007), payment method "mollie", `conftest.py` (tests never use the real key), tests `apps/billing/test_mollie.py`, `requirements.txt` (`mollie-api-python`).
+- **How it works**: the Mollie payment carries the invoice id in its metadata and the exact invoice total. On return Django fetches the payment from Mollie; only status "paid" for the same invoice marks it paid, records a Payment ("Mollie tr_...") and activates the account. Reloading the page or clicking twice never pays twice. Without `MOLLIE_API_KEY` the simulated button is used, so the app still works offline. A Mollie webhook (needed when the customer closes the browser before returning) is not built: it needs a public address for Django.
+- **How to say this to the teacher**: "The customer pays on Mollie's page. My app never believes the browser: it asks Mollie, checks the invoice and the amount, and only then gives access."
+- **Likely teacher questions**: (1) Could someone add ?paid to the URL? No, the status always comes from Mollie's API. (2) Why no webhook? It needs a public HTTPS address; for production it is the next step. (3) Is the key safe? It is in `.env`, never in git, and it is a test key.
+
 ### Step 13 - Payment e-mail with end date, Pay button in My account, payments recorded
 - **Date / commit**: 2026-12-28 / (this commit)
 - **What I did and why**: The order e-mail stays an invoice e-mail only; the login is created when the invoice is paid, and the payment confirmation e-mail now holds the set-password link and says until when the subscription runs. A logged-in customer sees a Pay button next to an open invoice under "My account" (for example a renewal). Every payment (payment page, admin, Claude) now creates a Payment row, the admin lists show the newest records first, and n8n sends e-mail through Gmail SMTP with an app password (the Google OAuth login expired after 7 days in "Testing" mode).

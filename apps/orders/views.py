@@ -1,3 +1,5 @@
+import logging
+
 from django.conf import settings
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -6,6 +8,7 @@ from apps.accounts.services import set_password_link
 from apps.billing.models import Invoice
 from apps.billing.payment_link import invoice_id_from_token, payment_url
 from apps.billing.reference import reference_or_blank
+from apps.billing import mollie_pay
 from apps.billing.services import InvoiceError, create_invoice, mark_invoice_paid, record_payment
 
 from .forms import OrderForm
@@ -13,6 +16,7 @@ from .models import Order, Product
 from .services import create_pending_order
 
 SESSION_KEY = "last_order_id"
+log = logging.getLogger(__name__)
 
 
 def order_form(request):
@@ -50,21 +54,40 @@ def invoice_pay(request, token):
     ctx = {
         "invoice": invoice, "reference": reference_or_blank(invoice.number) or invoice.number,
         "iban": settings.COMPANY_IBAN, "bic": settings.COMPANY_BIC,
-        "emails_on": bool(settings.N8N_PAYMENT_WEBHOOK),
+        "emails_on": bool(settings.N8N_PAYMENT_WEBHOOK), "mollie": mollie_pay.enabled(),
     }
-    if request.method == "POST" and invoice.status == "open":
+    paid_now = False
+    if ctx["mollie"]:
+        if request.method == "POST" and invoice.status == "open":
+            try:
+                return redirect(mollie_pay.start_checkout(invoice))
+            except Exception:  # noqa: BLE001 - Mollie unreachable or key wrong: show a message, never a crash
+                log.exception("Mollie checkout could not be started for invoice %s", invoice.pk)
+                ctx["error"] = "The payment page of Mollie could not be opened. Please try again in a moment."
+        elif request.GET.get("return") and invoice.status == "open":
+            try:
+                status = mollie_pay.settle(invoice)
+            except Exception:  # noqa: BLE001
+                log.exception("Mollie status check failed for invoice %s", invoice.pk)
+                status = "error"
+            paid_now = status == "paid"
+            ctx["mollie_status"] = status
+    elif request.method == "POST" and invoice.status == "open":
         try:
             invoice, account = mark_invoice_paid(invoice, notify=False)
         except InvoiceError as exc:
             ctx["error"] = str(exc)
         else:
             record_payment(invoice, "online", "payment page")
-            ctx["invoice"] = invoice
-            ctx["just_paid"] = True
-            user = None
-            if invoice.customer:
-                invoice.customer.refresh_from_db()  # the login user was created during mark_invoice_paid
-                user = invoice.customer.user
-            if not ctx["emails_on"] and user and not user.has_usable_password():
-                ctx["set_password_url"] = set_password_link(user)  # fallback when n8n is not configured
+            paid_now = True
+    if paid_now:
+        invoice.refresh_from_db()
+        ctx["invoice"] = invoice
+        ctx["just_paid"] = True
+        user = None
+        if invoice.customer:
+            invoice.customer.refresh_from_db()  # the login user was created during mark_invoice_paid
+            user = invoice.customer.user
+        if not ctx["emails_on"] and user and not user.has_usable_password():
+            ctx["set_password_url"] = set_password_link(user)  # fallback when n8n is not configured
     return render(request, "orders/invoice_pay.html", ctx)
