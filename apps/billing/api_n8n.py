@@ -149,4 +149,5 @@ def newsletter_reply(request):
     reply, confirm = handle_reply(str(body.get("message_id") or ""), frm, str(body.get("subject") or ""),
                                   str(body.get("text") or ""), received)
     return JsonResponse({"action": reply.action, "send_confirmation": confirm,
-                         "confirm_to": reply.sender if confirm else ""})
+                         "confirm_to": reply.sender if confirm else "",
+                         "confirmations": [{"to": reply.sender}] if confirm else []})

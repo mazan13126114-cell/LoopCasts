@@ -40,14 +40,14 @@ def test_ten_fake_replies_from_the_design_doc(client):
     assert NewsletterReply.objects.get(action="review").snippet and not NewsletterReply.objects.get(sender="en2@example.com").snippet
     # running the workflow again changes nothing and sends no second confirmation
     again = reply(client, "Ann <en1@example.com>", "Re: LoopCasts weekly", "Please unsubscribe me", "<m0@x>")
-    assert again == {"action": "unsubscribed", "send_confirmation": False, "confirm_to": ""}
+    assert again == {"action": "unsubscribed", "send_confirmation": False, "confirm_to": "", "confirmations": []}
     assert NewsletterReply.objects.count() == 10
 
 
 def test_confirmation_only_the_first_time(client):
     first = reply(client, "a@example.com", "Re", "unsubscribe", "<1@x>")
     second = reply(client, "a@example.com", "Re", "unsubscribe please", "<2@x>")
-    assert first["send_confirmation"] and first["confirm_to"] == "a@example.com"
+    assert first["send_confirmation"] and first["confirmations"] == [{"to": "a@example.com"}]
     assert not second["send_confirmation"]
 
 
