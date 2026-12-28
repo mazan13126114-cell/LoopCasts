@@ -13,7 +13,11 @@ from django.db import transaction
 from apps.accounts.models import Account
 from apps.accounts.services import set_password_link
 from apps.billing.models import Invoice
-from apps.billing.services import InvoiceError, create_invoice, mark_invoice_paid, record_payment
+from apps.billing import notify
+from apps.billing.payment_link import payment_url
+from apps.billing.reference import reference_or_blank
+from apps.billing.services import (InvoiceError, account_link, create_invoice, describe_order, end_date_text,
+                                   mark_invoice_paid, record_payment, save_receipt)
 from apps.core.models import MCPAudit
 from apps.customers.models import Customer
 from apps.orders.models import Order
@@ -36,6 +40,20 @@ def _audit(tool, obj, summary):
 def _preview(action: str, details: dict) -> dict:
     return {"preview": True, "action": action, **details,
             "next_step": "Show this to the user. Call the same tool again with confirm=true only after they approve."}
+
+
+def _mask(email):
+    local, _, domain = (email or "").partition("@")
+    return f"{local[:1]}***@{domain}" if domain else "***"
+
+
+def _one_invoice(number):
+    matches = list(Invoice.objects.filter(number=number.strip()).select_related("customer", "order__product", "order__course"))
+    if not matches:
+        return None, {"error": f"Invoice {number} not found."}
+    if len(matches) > 1:
+        return None, {"error": f"Invoice number {number} is used {len(matches)} times; fix the duplicate in the admin first."}
+    return matches[0], None
 
 
 def register(mcp):
@@ -185,3 +203,81 @@ def register(mcp):
             _audit("change_account", account, "changed: " + ", ".join(sorted(changes)))
         return {"done": True, "account_id": account.pk, "active": account.active,
                 "end_date": account.end_date.isoformat() if account.end_date else None}
+
+
+    @mcp.tool()
+    def customer_overview(email: Annotated[str, "The customer's e-mail address"]) -> dict:
+        """Everything about one customer: orders, invoices (with status) and subscription accounts."""
+        customer = Customer.objects.filter(email=email.strip().lower()).first()
+        if customer is None:
+            return {"error": "No customer with that e-mail address."}
+        return {
+            "customer_id": customer.pk,
+            "customer": str(customer)[:1] + "***",
+            "has_login": customer.user_id is not None,
+            "orders": [{"order_id": o.pk, "date": o.order_date.isoformat(), "product": o.product.name, "total": str(o.total), "status": o.status}
+                       for o in customer.orders.select_related("product").order_by("-id")[:20]],
+            "invoices": [{"invoice_number": i.number, "date": i.issue_date.isoformat(), "total": str(i.total), "status": i.status}
+                         for i in customer.invoices.order_by("-id")[:20]],
+            "accounts": [{"account_id": a.pk, "product": a.product.name if a.product else None, "active": a.active,
+                          "end_date": a.end_date.isoformat() if a.end_date else None}
+                         for a in customer.accounts.select_related("product").order_by("-id")[:10]],
+        }
+
+    @mcp.tool()
+    def send_invoice_email(
+        invoice_number: Annotated[str, "Invoice number, e.g. 2026-0287"],
+        confirm: Annotated[bool, "False = preview only, True = send the e-mail"] = False,
+    ) -> dict:
+        """E-mail an invoice (PDF attached, with the pay link while it is open) to the customer, through n8n."""
+        if not writes_enabled():
+            return _refused()
+        invoice, err = _one_invoice(invoice_number)
+        if err:
+            return err
+        if invoice.status == "cancelled" or not invoice.customer or not invoice.customer.email:
+            return {"error": "This invoice is cancelled or has no customer e-mail address."}
+        if not invoice.pdf:
+            return {"error": "This invoice has no PDF (imported from the old register); it cannot be e-mailed."}
+        if not notify.settings.N8N_INVOICE_WEBHOOK:
+            return {"error": "N8N_INVOICE_WEBHOOK is not set, so e-mails cannot be sent."}
+        if not confirm:
+            return _preview("send invoice e-mail", {
+                "invoice_number": invoice.number, "status": invoice.status, "total": str(invoice.total),
+                "to": _mask(invoice.customer.email), "includes_pay_link": invoice.status == "open",
+            })
+        ok = notify.send_invoice_email(invoice, payment_url(invoice), reference_or_blank(invoice.number))
+        if not ok:
+            return {"error": "n8n did not accept the e-mail. Is n8n running and is the 'LoopCasts - Invoice Email' workflow active?"}
+        _audit("send_invoice_email", invoice, f"invoice {invoice.number} e-mailed")
+        return {"done": True, "invoice_number": invoice.number, "sent_to": _mask(invoice.customer.email)}
+
+    @mcp.tool()
+    def send_payment_confirmation(
+        invoice_number: Annotated[str, "Number of a PAID invoice, e.g. 2026-0287"],
+        confirm: Annotated[bool, "False = preview only, True = send the e-mail"] = False,
+    ) -> dict:
+        """Send the payment confirmation again: receipt PDF, end date of the subscription and the login / set-password link."""
+        if not writes_enabled():
+            return _refused()
+        invoice, err = _one_invoice(invoice_number)
+        if err:
+            return err
+        if invoice.status not in ("paid", "paid_wrong_amount") or not invoice.order_id:
+            return {"error": "Only a paid invoice that belongs to an order has a payment confirmation."}
+        if not notify.settings.N8N_PAYMENT_WEBHOOK:
+            return {"error": "N8N_PAYMENT_WEBHOOK is not set, so e-mails cannot be sent."}
+        order = invoice.order
+        account = Account.objects.filter(customer=order.customer, product=order.product).order_by("-id").first()
+        if not confirm:
+            return _preview("send payment confirmation", {
+                "invoice_number": invoice.number, "to": _mask(order.customer.email),
+                "access_until": end_date_text(account) or "no account found",
+            })
+        description = describe_order(order)
+        ok = notify.send_payment_email(invoice, description, account_link(order.customer),
+                                       save_receipt(invoice, description), end_date_text(account))
+        if not ok:
+            return {"error": "n8n did not accept the e-mail. Is n8n running and is the 'LoopCasts - Payment Confirmed' workflow active?"}
+        _audit("send_payment_confirmation", invoice, f"payment confirmation for {invoice.number} e-mailed")
+        return {"done": True, "invoice_number": invoice.number, "sent_to": _mask(order.customer.email)}

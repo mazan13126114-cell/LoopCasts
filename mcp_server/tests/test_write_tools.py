@@ -102,3 +102,40 @@ def test_change_account_end_date_and_deactivate(writes_on):
     acc.refresh_from_db()
     assert (acc.end_date, acc.active) == (date(2027, 6, 30), False)
     assert "error" in call("change_account", account_id=acc.pk, end_date="30/06/2027")
+
+
+def test_customer_overview_lists_orders_and_invoices(writes_on):
+    o = make_order()
+    call("create_invoice_for_order", order_id=o.pk, confirm=True)
+    data = call("customer_overview", email="W@example.com")
+    assert data["orders"][0]["order_id"] == o.pk and data["invoices"][0]["status"] == "open"
+    assert "Wout" not in str(data) and "error" in call("customer_overview", email="nobody@example.com")
+
+
+def test_send_invoice_email_preview_then_send(writes_on, settings):
+    from unittest.mock import patch
+    settings.N8N_INVOICE_WEBHOOK = "http://n8n.test/invoice"
+    o = make_order()
+    inv = call("create_invoice_for_order", order_id=o.pk, confirm=True)["invoice_number"]
+    with patch("apps.billing.notify.post_webhook", return_value=True) as hook:
+        p = call("send_invoice_email", invoice_number=inv)
+        assert p["preview"] and p["to"] == "w***@example.com" and not hook.called
+        done = call("send_invoice_email", invoice_number=inv, confirm=True)
+    assert done["done"] and hook.call_args.args[1]["invoice_number"] == inv
+    assert MCPAudit.objects.filter(tool="send_invoice_email").count() == 1
+    with patch("apps.billing.notify.post_webhook", return_value=False):
+        assert "error" in call("send_invoice_email", invoice_number=inv, confirm=True)
+
+
+def test_send_payment_confirmation_only_for_paid(writes_on, settings):
+    from unittest.mock import patch
+    settings.N8N_PAYMENT_WEBHOOK = "http://n8n.test/payment"
+    o = make_order()
+    inv = call("create_invoice_for_order", order_id=o.pk, confirm=True)["invoice_number"]
+    assert "error" in call("send_payment_confirmation", invoice_number=inv, confirm=True)
+    with patch("apps.billing.notify.post_webhook", return_value=True):
+        call("mark_invoice_as_paid", invoice_number=inv, confirm=True)
+    with patch("apps.billing.notify.post_webhook", return_value=True) as hook:
+        done = call("send_payment_confirmation", invoice_number=inv, confirm=True)
+    payload = hook.call_args.args[1]
+    assert done["done"] and payload["end_date"] and payload["receipt_url"].endswith(f"{inv}.pdf")
