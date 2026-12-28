@@ -139,8 +139,8 @@ COMPANY_BIC = os.environ.get("COMPANY_BIC", "KREDBEBB")
 N8N_INVOICE_WEBHOOK = os.environ.get("N8N_INVOICE_WEBHOOK", "")
 N8N_PAYMENT_WEBHOOK = os.environ.get("N8N_PAYMENT_WEBHOOK", "")
 
-# Mollie payments. A test key (test_...) simulates payments. Empty = the simulated Pay button is used.
-MOLLIE_API_KEY = os.environ.get("MOLLIE_API_KEY", "").strip()
+# Stripe Checkout. A test key (sk_test_...) simulates payments. Empty = the simulated Pay button is used.
+STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "").strip()
 
 # API that n8n calls (/api/n8n/). Empty key = API switched off.
 N8N_API_KEY = os.environ.get("N8N_API_KEY", "")

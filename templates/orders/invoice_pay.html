@@ -22,20 +22,16 @@
     <tr><th>BIC</th><td>{{ bic }}</td></tr>
     <tr><th>Structured reference</th><td><strong>{{ reference }}</strong></td></tr>
   </table>
-  {% if mollie_status %}
-    {% if mollie_status == "open" or mollie_status == "pending" or mollie_status == "authorized" %}
-      <p class="note">Your payment is still being processed by Mollie. <a href="?return=1">Check again</a></p>
-    {% elif mollie_status == "error" %}
-      <p class="note">We could not check your payment with Mollie right now. <a href="?return=1">Check again</a></p>
-    {% else %}
-      <p class="note">The payment was not completed ({{ mollie_status }}). You can try again below.</p>
-    {% endif %}
+  {% if pay_status == "error" %}
+    <p class="note">We could not check your payment right now. <a href="?return=1">Check again</a></p>
+  {% elif pay_status == "not_paid" %}
+    <p class="note">The payment was not completed. You can try again below.</p>
   {% endif %}
   <form method="post">{% csrf_token %}
-    <button type="submit">{% if mollie %}Pay &euro; {{ invoice.total }} with Mollie{% else %}Pay &euro; {{ invoice.total }}{% endif %}</button>
+    <button type="submit">Pay &euro; {{ invoice.total }}{% if stripe %} by card{% endif %}</button>
   </form>
-  {% if mollie %}
-    <p class="muted">You will be sent to Mollie's secure payment page and brought back here afterwards. Test mode: no real money moves.</p>
+  {% if stripe %}
+    <p class="muted">You will be sent to Stripe's secure payment page and brought back here afterwards. Test mode: no real money moves.</p>
   {% else %}
     <p class="muted">Prototype: no real money moves. In production this button is replaced by a confirmation from the bank or payment provider.</p>
   {% endif %}

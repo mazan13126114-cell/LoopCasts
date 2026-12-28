@@ -26,7 +26,7 @@ class Invoice(models.Model):
     legacy_sheet = models.CharField(max_length=20, blank=True)
     legacy_reference = models.CharField(max_length=60, blank=True, help_text="Sheet and row in the old register, for idempotent imports.")
     remark = models.TextField(blank=True)
-    mollie_payment_id = models.CharField(max_length=40, blank=True, help_text="Last Mollie payment started for this invoice (tr_...).")
+    checkout_session_id = models.CharField(max_length=80, blank=True, help_text="Last Stripe Checkout session started for this invoice (cs_...).")
     reminders_on_hold = models.BooleanField(
         default=False, help_text="Tick for a dispute or a payment being checked: no automatic reminders are sent.")
 
@@ -53,7 +53,7 @@ class InvoiceCounter(models.Model):
 
 
 class Payment(models.Model):
-    METHOD_CHOICES = [("reference", "Reference"), ("amount_name", "Amount and name"), ("manual", "Manual"), ("online", "Online payment page"), ("mollie", "Mollie")]
+    METHOD_CHOICES = [("reference", "Reference"), ("amount_name", "Amount and name"), ("manual", "Manual"), ("online", "Online payment page"), ("stripe", "Stripe")]
 
     booking_date = models.DateField()
     amount = models.DecimalField(max_digits=10, decimal_places=2)

@@ -8,7 +8,7 @@ from apps.accounts.services import set_password_link
 from apps.billing.models import Invoice
 from apps.billing.payment_link import invoice_id_from_token, payment_url
 from apps.billing.reference import reference_or_blank
-from apps.billing import mollie_pay
+from apps.billing import stripe_pay
 from apps.billing.services import InvoiceError, create_invoice, mark_invoice_paid, record_payment
 
 from .forms import OrderForm
@@ -54,24 +54,24 @@ def invoice_pay(request, token):
     ctx = {
         "invoice": invoice, "reference": reference_or_blank(invoice.number) or invoice.number,
         "iban": settings.COMPANY_IBAN, "bic": settings.COMPANY_BIC,
-        "emails_on": bool(settings.N8N_PAYMENT_WEBHOOK), "mollie": mollie_pay.enabled(),
+        "emails_on": bool(settings.N8N_PAYMENT_WEBHOOK), "stripe": stripe_pay.enabled(),
     }
     paid_now = False
-    if ctx["mollie"]:
+    if ctx["stripe"]:
         if request.method == "POST" and invoice.status == "open":
             try:
-                return redirect(mollie_pay.start_checkout(invoice))
-            except Exception:  # noqa: BLE001 - Mollie unreachable or key wrong: show a message, never a crash
-                log.exception("Mollie checkout could not be started for invoice %s", invoice.pk)
-                ctx["error"] = "The payment page of Mollie could not be opened. Please try again in a moment."
+                return redirect(stripe_pay.start_checkout(invoice))
+            except Exception:  # noqa: BLE001 - Stripe unreachable or key wrong: show a message, never a crash
+                log.exception("Stripe checkout could not be started for invoice %s", invoice.pk)
+                ctx["error"] = "The payment page could not be opened. Please try again in a moment."
         elif request.GET.get("return") and invoice.status == "open":
             try:
-                status = mollie_pay.settle(invoice)
+                status = stripe_pay.settle(invoice)
             except Exception:  # noqa: BLE001
-                log.exception("Mollie status check failed for invoice %s", invoice.pk)
+                log.exception("Stripe status check failed for invoice %s", invoice.pk)
                 status = "error"
             paid_now = status == "paid"
-            ctx["mollie_status"] = status
+            ctx["pay_status"] = status
     elif request.method == "POST" and invoice.status == "open":
         try:
             invoice, account = mark_invoice_paid(invoice, notify=False)
