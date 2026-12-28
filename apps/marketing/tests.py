@@ -69,3 +69,11 @@ def test_one_click_link_and_export_respects_suppression(client, admin_client):
     assert "keep@example.com" in csv and "leave@example.com" not in csv and "gone@example.com" not in csv
     assert "/newsletter/unsubscribe/" in csv
     assert client.get(reverse("newsletter_export")).status_code == 302  # staff only
+
+
+
+def test_sqlite_waits_for_locks_instead_of_failing():
+    from django.conf import settings as dj
+    opts = dj.DATABASES["default"].get("OPTIONS", {})
+    if dj.DATABASES["default"]["ENGINE"].endswith("sqlite3"):
+        assert opts.get("transaction_mode") == "IMMEDIATE" and opts.get("timeout", 0) >= 10
