@@ -561,6 +561,24 @@ MCP is a bit like a REST API, but designed for AI assistants instead of web brow
 - STUDENT discount: about 10 orders mention "student, discount? ask M." — no percentage, left inactive.
 - SUMMER26: 20% from the 2026-06-25 newsletter; dates set accordingly.
 
+### Step 17 - Automation 3: unsubscribe replies (n8n), one-click link, sendable export
+- **Date / commit**: 2026-12-28 / e07ce37, 377d251, 27aa78e
+- **What I did and why**: Unsubscribe requests used to sit in Yasmine's inbox until she searched for them on Wednesday; 16 of 45 senders were still on the list. Now the n8n workflow "LoopCasts - Newsletter Replies" reads new mail in the Gmail label `LoopCasts-replies` (only replies to the `+newsletter` address get that label, so n8n never reads the rest of the mailbox), sends each reply to Django, and e-mails a confirmation when Django unsubscribed someone.
+- **Files**: `apps/marketing/services.py` (rules), `NewsletterReply` model (migration 0003), `apps/marketing/views.py` + `urls.py` (one-click unsubscribe page, staff CSV export), `POST /api/n8n/newsletter/reply/`, import fix in `apps/imports/importers/newsletter.py`, tests in `apps/marketing/tests.py`.
+- **How it works**: Django classifies: English and Dutch unsubscribe wording (the same word list as the import of the 46 old replies) means unsubscribe; out-of-office and bounces are ignored; everything else is "needs review" in the admin, with the start of the message for a person to read. Each reply is handled once (by Message-ID) and a confirmation goes out only the first time. The one-click link only acts on a button press (POST), because mail scanners open links. The CSV export for the newsletter tool contains only addresses that may be mailed, each with its own unsubscribe link. Re-importing the old list can no longer put an unsubscribed person back on the send list.
+- **Problems met**: the first real run failed with "database is locked": n8n posted several replies at once and SQLite refused simultaneous writes. Fixed with `timeout` and `transaction_mode=IMMEDIATE` in the SQLite settings; checked with 8 simultaneous requests on a copy of the database. The Gmail filter first only did "Skip Inbox" without "Apply label", so n8n saw nothing.
+- **How to say this to the teacher**: "An unsubscribe reply is handled within a minute instead of a week, the person gets a confirmation, and nobody who unsubscribed can end up on the list again, not even through an old Excel import."
+
+### Step 16 - End of subscriptions (command, optional automatic run)
+- **Date / commit**: 2026-12-28 / fce7fb6, e328857
+- **What I did and why**: The handbook says switching off expired accounts "is the one that slips": 442 accounts are active past their end date today. `python manage.py expire_accounts` switches them off (`--dry-run` only counts). The daily n8n run reports the number; with `ACCOUNTS_EXPIRE_AUTOMATIC=true` it also switches them off and e-mails "your subscription has ended" to customers whose subscription ended in the last 7 days (once each, within the daily cap, test mode respected).
+- **Decision**: automatic switching is off by default so I can show the 442 going to 0 live; in a real company it would be on.
+
+### Step 15 - Stripe webhook and no double payments
+- **Date / commit**: 2026-12-28 / 9ae951b
+- **What I did and why**: `/stripe/webhook/` lets Stripe confirm a payment even when the customer closes the browser before returning. The signature is checked with `STRIPE_WEBHOOK_SECRET`, and Django still fetches the session from Stripe before paying. Locally the Stripe CLI forwards the events (`stripe listen --forward-to http://127.0.0.1:8000/stripe/webhook/`).
+- **Problems met**: with a webhook and a return arriving at the same moment, both could mark the same invoice paid (SQLite ignores row locks), activating the account twice. `mark_invoice_paid` now claims the invoice with a conditional update, so only one confirmation can win; a test proves it.
+
 ### Step 14 - Real payment check with Stripe Checkout (test mode)
 - **Date / commit**: 2026-12-28 / (this commit)
 - **What I did and why**: The simulated Pay button is replaced by Stripe Checkout. The invoice e-mail link opens our payment page; "Pay by card" sends the customer to Stripe's checkout, and when they come back Django asks Stripe itself whether the payment is paid. This is the automatic version of what Marieke did by hand: checking that the money arrived before giving access.
