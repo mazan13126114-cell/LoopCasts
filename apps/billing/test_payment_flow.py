@@ -86,3 +86,34 @@ def test_admin_mark_paid_records_a_payment(admin_client, client, settings):
     inv = Invoice.objects.get()
     admin_client.post(reverse("admin:orders_order_changelist"), {"action": "action_mark_paid", "_selected_action": [inv.order_id]})
     assert Payment.objects.get(matched_invoice=inv).match_method == "manual"
+
+
+def test_order_gives_login_link_and_my_account_shows_pay_button(client, settings, django_capture_on_commit_callbacks):
+    settings.N8N_INVOICE_WEBHOOK, settings.N8N_PAYMENT_WEBHOOK = WEBHOOKS["N8N_INVOICE_WEBHOOK"], WEBHOOKS["N8N_PAYMENT_WEBHOOK"]
+    with patch("apps.billing.notify.post_webhook") as hook, django_capture_on_commit_callbacks(execute=True):
+        place_order(client)
+    inv = Invoice.objects.get()
+    payload = hook.call_args.args[1]
+    assert "/accounts/set-password/" in payload["account_url"]
+    user = inv.customer.user
+    assert user is not None and not user.has_usable_password()  # login exists, no access yet
+    assert not Account.objects.filter(customer=inv.customer).exists()
+    user.set_password("Pass-word-12345"); user.save()
+    client.force_login(user)
+    page = client.get(reverse("customer_home")).content
+    assert payment_token(inv).encode() in page and b"Your access starts as soon as" in page
+
+
+def test_payment_email_has_end_date_and_login_link(client, settings, django_capture_on_commit_callbacks):
+    settings.N8N_INVOICE_WEBHOOK, settings.N8N_PAYMENT_WEBHOOK = WEBHOOKS["N8N_INVOICE_WEBHOOK"], WEBHOOKS["N8N_PAYMENT_WEBHOOK"]
+    with patch("apps.billing.notify.post_webhook"):
+        place_order(client)
+    inv = Invoice.objects.get()
+    user = inv.customer.user
+    user.set_password("Pass-word-12345"); user.save()  # password set from the order e-mail
+    with patch("apps.billing.notify.post_webhook") as hook, django_capture_on_commit_callbacks(execute=True):
+        client.post(reverse("invoice_pay", args=[payment_token(inv)]))
+    payload = hook.call_args.args[1]
+    acc = Account.objects.get(customer=inv.customer)
+    assert payload["end_date"] == f"{acc.end_date:%d/%m/%Y}"
+    assert payload["set_password_url"].endswith("/accounts/login/")

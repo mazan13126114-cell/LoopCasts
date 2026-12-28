@@ -8,7 +8,7 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.accounts.services import activate_account, set_password_link
+from apps.accounts.services import activate_account, ensure_user, set_password_link
 
 from . import notify as n8n
 from .models import Invoice, Payment
@@ -52,8 +52,21 @@ def create_invoice(order, today=None):
     order.invoice_nr = invoice.number
     order.save(update_fields=["status", "invoice_nr"])
     reference = reference_for_invoice(invoice.number)
-    transaction.on_commit(lambda: n8n.send_invoice_email(invoice, pay_url, reference))
+    account_url = account_link(customer)  # login exists from the order on; courses unlock after payment
+    transaction.on_commit(lambda: n8n.send_invoice_email(invoice, pay_url, reference, account_url))
     return invoice
+
+
+def account_link(customer):
+    """One-time set-password link for a customer without a password yet, otherwise the login page."""
+    user = ensure_user(customer)
+    return set_password_link(user) if not user.has_usable_password() else n8n.absolute(reverse("login"))
+
+
+def end_date_text(account):
+    if account is None:
+        return ""
+    return f"{account.end_date:%d/%m/%Y}" if account.end_date else "no end date (lifetime access to this course)"
 
 
 def record_payment(invoice, method, source):
@@ -100,7 +113,7 @@ def mark_invoice_paid(invoice, paid_date=None, amount=None, notify=True):
         if settings.N8N_PAYMENT_WEBHOOK:
             description = describe_order(order)
             receipt_url = save_receipt(invoice, description)
-            user = order.customer.user
-            password_url = set_password_link(user) if user and not user.has_usable_password() else n8n.absolute(reverse("login"))
-            transaction.on_commit(lambda: n8n.send_payment_email(invoice, description, password_url, receipt_url))
+            password_url = account_link(order.customer)
+            end_date = end_date_text(account)
+            transaction.on_commit(lambda: n8n.send_payment_email(invoice, description, password_url, receipt_url, end_date))
     return invoice, account

@@ -561,6 +561,12 @@ MCP is a bit like a REST API, but designed for AI assistants instead of web brow
 - STUDENT discount: about 10 orders mention "student, discount? ask M." — no percentage, left inactive.
 - SUMMER26: 20% from the 2026-06-25 newsletter; dates set accordingly.
 
+### Step 13 - Login from the order, Pay button in My account, end date in the payment e-mail
+- **Date / commit**: 2026-12-28 / (this commit)
+- **What I did and why**: The customer now gets a login straight away. The invoice e-mail contains a one-time set-password link, so after ordering the customer can log in, see the invoice under "My account" with a Pay button, and pay. Access to the courses still starts only after payment. The payment confirmation e-mail now says until when the subscription runs. Also: every payment (payment page, admin, Claude) now creates a Payment row, the admin lists show the newest records first, n8n sends e-mail through Gmail SMTP with an app password (the Google OAuth login expired after 7 days in "Testing" mode).
+- **How it works**: `create_invoice` makes the login user (no usable password) and sends `account_url` to n8n; `mark_invoice_paid` sends `end_date`. If the customer already has a password, both links open the login page instead.
+- **How to say this to the teacher**: "Ordering gives you a login, paying gives you access. The customer never waits for a person."
+
 ### Step 12 - Automation 2: daily reminders for overdue invoices and renewals (n8n)
 - **Date / commit**: 2026-12-01 / (this commit)
 - **What I did and why**: Every morning at 08:00 the n8n workflow "LoopCasts - Daily Reminders" asks Django who needs a reminder, sends the e-mails and tells Django what it sent. Today Marieke scrolls the register for unpaid rows by hand and Lotte writes 80 to 100 renewal mails a month; both slip.

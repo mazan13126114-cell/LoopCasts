@@ -18,7 +18,7 @@
         <td>{{ row.account.end_date|date:"d/m/Y"|default:"-" }}</td>
         <td><span class="badge {{ row.css }}">{{ row.label }}</span></td>
       </tr>
-    {% empty %}<tr><td colspan="4">You have no subscription yet. <a href="{% url 'order_form' %}">Order one</a>.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="4">{% if invoices %}Your access starts as soon as your invoice below is paid.{% else %}You have no subscription yet. <a href="{% url 'order_form' %}">Order one</a>.{% endif %}</td></tr>{% endfor %}
     </tbody>
   </table>
 
@@ -30,7 +30,8 @@
       <tr>
         <td>{{ inv.number }}</td><td>{{ inv.issue_date|date:"d/m/Y" }}</td><td class="num">&euro; {{ inv.total }}</td>
         <td><span class="badge {% if inv.status == 'paid' %}ok{% elif inv.status == 'open' %}warn{% else %}bad{% endif %}">{{ inv.get_status_display }}</span></td>
-        <td>{% if inv.pdf %}<a href="{% url 'invoice_pdf' inv.pk %}">PDF</a>{% endif %}</td>
+        <td>{% if inv.pdf %}<a href="{% url 'invoice_pdf' inv.pk %}">PDF</a>{% endif %}
+            {% if inv.pay_url %} <a class="button" href="{{ inv.pay_url }}">Pay &euro; {{ inv.total }}</a>{% endif %}</td>
       </tr>
     {% empty %}<tr><td colspan="5">No invoices yet.</td></tr>{% endfor %}
     </tbody>

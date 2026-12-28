@@ -4,6 +4,7 @@ from django.shortcuts import render
 from django.utils import timezone
 
 from apps.billing.models import Invoice
+from apps.billing.payment_link import payment_url
 
 from .models import Account
 
@@ -29,7 +30,9 @@ def customer_home(request):
         for acc in Account.objects.filter(customer=customer).select_related("product").order_by("-end_date"):
             label, css = subscription_status(acc, today)
             accounts.append({"account": acc, "label": label, "css": css})
-        invoices = Invoice.objects.filter(customer=customer).order_by("-issue_date", "-number")
+        invoices = list(Invoice.objects.filter(customer=customer).order_by("-issue_date", "-number"))
+        for inv in invoices:
+            inv.pay_url = payment_url(inv) if inv.status == "open" else ""
     return render(request, "customer/home.html", {"customer": customer, "accounts": accounts, "invoices": invoices})
 
 
